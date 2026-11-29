@@ -159,10 +159,11 @@ Quatre étapes au plus, avec la progression affichée. Les étapes déjà faites
 
 ### 2.4 Messages
 
-**M1. Liste des conversations.** Chacune montre la voiture, les dates et le dernier message. Elles sont triées par location active d'abord. Sans compte : une phrase et le bouton « Se connecter », y compris quand on veut écrire à un propriétaire depuis la fiche d'une voiture. Liste vide : le bouton « Trouver une voiture ».
+**M1. Liste des conversations.** Chacune montre la voiture, les dates et le dernier message. Elles sont triées par location active d'abord.
 - Trois filtres : **Tous** (sans les archivées), **Non lus**, **Archivés**. Le filtre choisi est gardé d'une visite à l'autre.
 - Une conversation est non lue tant qu'on ne l'a pas ouverte après la dernière réponse de l'autre personne.
 - Quand il n'y a rien à lire, deux voitures animées se répondent par bulles.
+- Sans compte : une phrase et le bouton « Se connecter », y compris quand on veut écrire à un propriétaire depuis la fiche d'une voiture. Liste vide : le bouton « Trouver une voiture ».
 
 **M2. Conversation**
 - En haut, un lien vers la location.
