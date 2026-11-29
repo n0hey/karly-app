@@ -109,9 +109,10 @@ Quatre étapes au plus, avec la progression affichée. Les étapes déjà faites
 
 **L1. Liste**
 - En haut à droite : le bouton **« + Nouvelle location »**, qui ouvre la recherche.
-- Trois sections : En cours, À venir, Passées. Les demandes en attente sont dans À venir, avec leur compte à rebours.
+- Trois onglets, chacun avec le nombre de locations qu'il contient : En cours, À venir, Terminées. Les demandes en attente sont dans À venir, avec leur compte à rebours. Les locations annulées et les demandes expirées sont dans Terminées. L'onglet ouvert par défaut est le premier qui contient une location.
+- Sans compte : une phrase et le bouton « Se connecter ». Une fois connectée, la personne arrive sur ses locations.
 - Un propriétaire voit un sélecteur « Je loue / Ma voiture » pour retrouver aussi les locations de ses voitures.
-- Liste vide : « Aucune location pour l'instant », avec le bouton « Trouver une voiture ».
+- Onglet vide : une phrase qui dit ce qui s'y affichera, avec le bouton « Trouver une voiture ».
 
 **L2. Carte d'une location en cours** (visible directement dans la liste, et en détail au toucher)
 - Voiture, propriétaire, **heure de retour** avec un compte à rebours.
@@ -156,7 +157,7 @@ Quatre étapes au plus, avec la progression affichée. Les étapes déjà faites
 
 ### 2.4 Messages
 
-**M1. Liste des conversations.** Chacune montre la voiture, les dates et le dernier message. Elles sont triées par location active d'abord.
+**M1. Liste des conversations.** Chacune montre la voiture, les dates et le dernier message. Elles sont triées par location active d'abord. Sans compte : une phrase et le bouton « Se connecter », y compris quand on veut écrire à un propriétaire depuis la fiche d'une voiture. Liste vide : le bouton « Trouver une voiture ».
 
 **M2. Conversation**
 - En haut, un lien vers la location.
