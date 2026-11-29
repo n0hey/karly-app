@@ -74,13 +74,22 @@ main:focus{outline:none}
 
 /* ---------- recherche ---------- */
 .recherche{display:grid;gap:var(--space-4);grid-template-columns:minmax(0,1fr)}
-@media (min-width:760px){.recherche{grid-template-columns:1.1fr 1fr 1fr;align-items:end}}
-.filtres{display:flex;gap:var(--space-2);overflow-x:auto;margin:0 calc(-1 * var(--space-4));padding:var(--space-1) var(--space-4);scrollbar-width:none}
-.filtres::-webkit-scrollbar{display:none}
-.filtres .sep{flex:none;width:1px;background:var(--color-line);margin:var(--space-2) var(--space-1)}
-@media (min-width:760px){.filtres{flex-wrap:wrap;overflow:visible}}
+@media (min-width:760px){.recherche{grid-template-columns:1.4fr .7fr 1fr 1fr;align-items:start}}
+/* Le lieu : un champ où l'on écrit, avec les lieux proposés juste dessous. */
+.combo{position:relative}
+#lieux{position:absolute;z-index:4;left:0;right:0;top:calc(100% + var(--space-2));list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-1);background:var(--color-surface);border-radius:var(--radius-inner);box-shadow:0 0 0 var(--line-w) var(--color-navy);padding:var(--space-2)}
+#lieux li{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap);padding:0 var(--space-3);border-radius:var(--radius-focus);cursor:pointer}
+#lieux li:hover,#lieux li[aria-selected="true"]{background:var(--color-sunken)}
+#lieux svg{width:18px;height:18px;flex:none;color:var(--color-text-muted)}
+#lieux b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lieux span{margin-left:auto;font-size:var(--text-xs);color:var(--color-text-muted);white-space:nowrap}
+.k-field input:disabled{background:var(--color-sunken);color:var(--color-text-muted)}
+.k-link.moi{gap:var(--space-2);font-size:var(--text-s)}
+.k-link.moi svg{width:18px;height:18px;flex:none}
+.k-link.moi:disabled{color:var(--color-text-muted);cursor:default}
+.filtres{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 #resultats{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);min-height:240px;align-content:start}
-.k-field.tri{width:auto}
+.k-field.tri{width:auto;flex:none}
 .k-field.tri select{min-height:var(--tap);font-size:var(--text-s);font-weight:500;padding-left:var(--space-4)}
 
 .liste{list-style:none;display:grid;gap:var(--space-3);grid-template-columns:minmax(0,1fr)}
@@ -106,6 +115,19 @@ a.k-car:hover{background:var(--color-sunken)}
 .k-car .nom{font:600 var(--text-m)/var(--line-title) var(--font-display)}
 .k-car .ou{font-size:var(--text-xs);color:var(--color-text-muted)}
 .k-car .price{text-align:right;white-space:nowrap}
+/* La note de la voiture, puis son propriétaire : photo de profil et prénom. */
+.etoiles{display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--text-xs);color:var(--color-text-muted)}
+.etoiles b{font-weight:600;color:var(--color-text)}
+.etoiles svg{width:14px;height:14px;flex:none;color:var(--color-text)}
+.hote{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--text-s);font-weight:500;min-width:0}
+.k-car .hote{margin-top:var(--space-2)}
+.avatar{flex:none;width:var(--space-6);height:var(--space-6);border-radius:50%;background:var(--color-tint);display:grid;place-items:center;overflow:hidden;font:600 var(--text-s)/1 var(--font-body);color:var(--color-text)}
+.avatar svg{width:18px;height:18px}
+.hote.grand{display:flex;gap:var(--space-3);font-size:var(--text-m)}
+.hote.grand>span:last-child{display:grid;min-width:0}
+.hote.grand b{font-weight:600}
+.hote.grand .avatar{width:var(--space-7);height:var(--space-7);font-size:var(--text-l)}
+.hote.grand .avatar svg{width:24px;height:24px}
 .k-car .price b{display:block;font:var(--display-weight) var(--text-m)/var(--line-tight) var(--font-display);font-variant-numeric:tabular-nums}
 .k-car .price small{font-size:var(--text-xs);color:var(--color-text-muted)}
 .k-skel .pic,.k-skel i{background:linear-gradient(90deg,var(--color-sunken) 25%,var(--color-skel) 50%,var(--color-sunken) 75%);background-size:200% 100%;animation:k-shimmer 1.4s linear infinite}

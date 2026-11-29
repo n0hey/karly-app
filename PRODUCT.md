@@ -35,7 +35,7 @@ Une location claire et fiable là où le marché déçoit : le prix affiché ava
 
 ## Capabilities and Constraints
 
-Première version : recherche par lieu, dates et type de véhicule ; réservation en quelques étapes avec prix total d'avance ; paiement intégré ; permis et pièces vérifiés une fois dans le profil ; état des lieux guidé avec photos ; suivi des locations en cours et passées ; rappels avant la prise en charge et le retour.
+Première version : recherche par lieu, rayon et dates, avec filtres par boîte de vitesses et par distance incluse ; réservation en quelques étapes avec prix total d'avance ; paiement intégré ; permis et pièces vérifiés une fois dans le profil ; état des lieux guidé avec photos ; suivi des locations en cours et passées ; rappels avant la prise en charge et le retour.
 
 Modèle : voitures proposées par des particuliers et par des professionnels. Certaines réservations peuvent donc être instantanées, d'autres passer par une demande au propriétaire.
 

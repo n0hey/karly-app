@@ -1,5 +1,5 @@
 /* Karly · la mascotte, dessinée en SVG.
-   Humeurs : idle (au repos), sleep (endormie), drive (en route, de profil), still (immobile).
+   Humeurs : idle (au repos), sleep (endormie), flash (appel de phares), drive (en route, de profil), still (immobile).
    Les animations sont dans css/karly.css et s'arrêtent si l'utilisateur a demandé moins de mouvement. */
 (function (root) {
   "use strict";
@@ -11,6 +11,7 @@
 <path d="M32 58L38 33Q40 24 50 24H70Q80 24 82 33L88 58Z" fill="#FFCB3D"/><path d="M40 55L45 36Q46 31 51 31H69Q74 31 75 36L80 55Z" fill="#CFEAFF"/>
 <path d="M51 37L48 48" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><rect x="17" y="50" width="86" height="42" rx="17" fill="#FFCB3D"/>
 <ellipse cx="25.5" cy="80" rx="4.5" ry="3" fill="#FF8A66"/><ellipse cx="94.5" cy="80" rx="4.5" ry="3" fill="#FF8A66"/>
+<g class="m-rays" fill="none" stroke="#F2B21F" stroke-width="3" stroke-linecap="round"><path d="M12 65L3 62M11 72H1M12 79L3 82M108 65L117 62M109 72H119M108 79L117 82"/></g>
 <g class="m-eye"><circle cx="39" cy="68" r="11" fill="#fff"/><g class="m-pupil"><circle cx="41" cy="69" r="5.6" fill="#1B2440"/><circle cx="43.2" cy="66.6" r="1.9" fill="#fff"/></g></g>
 <g class="m-eye"><circle cx="81" cy="68" r="11" fill="#fff"/><g class="m-pupil"><circle cx="83" cy="69" r="5.6" fill="#1B2440"/><circle cx="85.2" cy="66.6" r="1.9" fill="#fff"/></g></g>
 <g class="m-lids"><circle cx="39" cy="68" r="11" fill="#F2B21F"/><circle cx="81" cy="68" r="11" fill="#F2B21F"/><path d="M31 68Q39 75 47 68M73 68Q81 75 89 68" fill="none" stroke="#1B2440" stroke-width="3.2" stroke-linecap="round"/></g>
@@ -31,6 +32,7 @@
   const HUMEURS = {
     idle: () => face("idle"),
     sleep: () => face("sleep"),
+    flash: () => face("flash"),
     still: () => face("still"),
     drive: () => profil("drive"),
   };

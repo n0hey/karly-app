@@ -17,11 +17,15 @@ Références : Uber et Bolt pour la simplicité du parcours, GoMore pour la loca
 ## Décisions prises
 
 - **Plateforme** : une web app responsive, utilisable comme site et installable sur Android, iPhone, Mac et Windows. Framework pas encore choisi.
-- **Modèle** : voitures proposées par des particuliers et par des professionnels. Certaines réservations sont instantanées, d'autres passent par une demande au propriétaire : l'interface doit toujours dire laquelle.
+- **Modèle** : voitures proposées par des particuliers et par des professionnels. Certaines réservations sont instantanées, d'autres passent par une demande au propriétaire. La recherche ne fait plus cette différence (ni filtre, ni badge sur les cartes) ; la fiche de la voiture et la réservation disent laquelle s'applique.
 - **Marque** : mascotte, une petite voiture jaune à visage sur fond bleu nuit (`#FFCB3D` sur `#1B2440`). Deux versions retenues, le choix final entre les deux reste à faire : de face (`assets/logo/karly-de-face.svg`) et de profil (`assets/logo/karly-qui-roule.svg`). Mot-logo « karly » en minuscules arrondies.
 - **Style** : très clair, très premium.
 - **Design system** : la base « Soleil » sur fond blanc. Boutons jaunes en pilule (le jaune est réservé à l'action), formes rondes, bleu ciel en fond des visuels de voitures. Trois versions nommées dans `docs/design-system/versions.html` : **Équilibre**, **Velours** (plus premium), **Pop** (plus ludique). Le choix entre les trois reste à faire. Les étapes précédentes restent dans `prototype.html` et `ebauches.html`.
-- **Mascotte dans l'app** : posée telle quelle sur le blanc, jamais sur la tuile de couleur du logo. Elle sera animée et n'apparaît qu'à des moments prévus : au repos (accueil, profil), endormie (aucune location en cours), réveil (une réservation arrive), appel de phares (rappel), en route (chargement). Pas de mascotte animée pendant le paiement, une saisie ou une erreur. Les animations s'arrêtent si l'utilisateur a demandé moins de mouvement.
+- **Mascotte dans l'app** : posée telle quelle sur le blanc, jamais sur la tuile de couleur du logo. Elle sera animée et n'apparaît qu'à des moments prévus : au repos (accueil, profil), endormie (aucune location en cours), réveil (une réservation arrive), appel de phares (rappel, recherche sans résultat), en route (chargement). Pas de mascotte animée pendant le paiement, une saisie ou une erreur. Les animations s'arrêtent si l'utilisateur a demandé moins de mouvement.
+
+- **Recherche** : le lieu s'écrit librement (localité ou code postal de Suisse) ou se prend « autour de moi », avec un rayon au choix de 5 à 200 km. Deux filtres seulement : la boîte de vitesses et la distance incluse. Quatre tris : les plus proches, les moins chères, les plus chères, les mieux notées. Le filtre par type de voiture est retiré.
+- **Distance incluse** : chaque propriétaire fixe les kilomètres inclus par jour, ou les laisse illimités. La carte et le prix affichent le total pour les dates choisies.
+- **Carte de voiture** : note et nombre de locations de la voiture, photo de profil et prénom du propriétaire. Dans la maquette, la photo de profil est l'initiale du prénom.
 
 Le contexte produit détaillé est dans [PRODUCT.md](PRODUCT.md).
 
@@ -34,12 +38,13 @@ Ne pas trancher ces points à la place de l'utilisateur. Poser la question si un
 - **Remise des clés** : en main propre, boîte à clés, ou ouverture par le téléphone (demande du matériel dans les voitures). L'interface doit pouvoir accueillir les trois.
 - **Marché** : la Suisse est supposée (francs suisses, TWINT), à confirmer.
 - **Tutoiement ou vouvoiement** dans les textes de l'app.
+- **Réservation immédiate ou sur demande** : la différence est retirée de la recherche. La garder sur la fiche et dans la réservation, ou n'avoir plus qu'un seul mode de réservation ?
 
 Quand un point est tranché, le déplacer dans « Décisions prises ».
 
 ## Périmètre de la première version
 
-- Recherche de voitures par lieu, dates et type de véhicule
+- Recherche de voitures par lieu, rayon et dates, avec filtres par boîte de vitesses et par distance incluse
 - Réservation en quelques étapes, prix total affiché d'avance
 - Paiement intégré
 - Permis et pièces vérifiés une fois dans le profil
@@ -47,7 +52,7 @@ Quand un point est tranché, le déplacer dans « Décisions prises ».
 - Suivi des locations en cours et passées
 - Rappels avant la prise en charge et avant le retour
 
-Hors périmètre tant que ce n'est pas demandé : livraison à domicile, tarif à la minute, abonnements, fidélité, comptes entreprise, aller simple, détection automatique des dégâts.
+Hors périmètre tant que ce n'est pas demandé : livraison à domicile, tarif à la minute, abonnements, fidélité, comptes entreprise, aller simple, détection automatique des dégâts, propriétaire certifié (idée gardée pour plus tard, voir `docs/plan-app.md`).
 
 ## Règles produit
 

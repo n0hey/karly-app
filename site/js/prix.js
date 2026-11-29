@@ -56,13 +56,28 @@
     return null;
   }
 
-  /* voiture : { prixJour, caution } en centimes.
+  /* Les kilomètres que le propriétaire inclut par jour : un nombre, ou Infinity s'ils sont illimités.
+     Une voiture qui ne dit rien garde le barème de base. */
+  function kmParJour(voiture) {
+    if (voiture && voiture.kmParJour === "illimite") return Infinity;
+    const n = voiture ? Number(voiture.kmParJour) : NaN;
+    return n > 0 ? Math.round(n) : BAREME.kmInclusParJour;
+  }
+
+  /* « 300 km inclus » ou « kilomètres illimités », pour un prix calculé. */
+  function texteKm(prix) {
+    return prix.kmIllimites ? "kilomètres illimités" : prix.kmInclus + " km inclus";
+  }
+
+  /* voiture : { prixJour, caution } en centimes, { kmParJour } en kilomètres ou "illimite".
      options : { protection: "base" | "reduite" | "zero", conducteur: booléen }. */
   function calculer(voiture, debut, fin, options) {
     const o = options || {};
     const n = jours(debut, fin);
     const protection = BAREME.protections[o.protection] || BAREME.protections.base;
-    const kmInclus = n * BAREME.kmInclusParJour;
+    const parJour = kmParJour(voiture);
+    const kmIllimites = parJour === Infinity;
+    const kmInclus = kmIllimites ? null : n * parJour;
     const lignes = [];
 
     lignes.push({
@@ -72,7 +87,7 @@
     });
     lignes.push({
       cle: "assurance",
-      libelle: "Assurance, " + kmInclus + " km inclus",
+      libelle: "Assurance, " + texteKm({ kmIllimites, kmInclus }),
       montant: n * BAREME.assuranceParJour,
     });
     if (protection.parJour > 0) {
@@ -105,6 +120,7 @@
       caution: voiture.caution,
       liberationCaution: liberation.toISOString(),
       kmInclus,
+      kmIllimites,
       prixKmSupplementaire: BAREME.prixKmSupplementaire,
       franchise: protection.franchise,
       premierJour: voiture.prixJour + BAREME.assuranceParJour + protection.parJour + BAREME.fraisServiceParJour,
@@ -119,13 +135,14 @@
     return Math.max(0, prix.total - prix.premierJour);
   }
 
-  /* Supplément pour les kilomètres au-delà de ceux inclus. */
+  /* Supplément pour les kilomètres au-delà de ceux inclus. Sans limite (kmInclus absent), il n'y en a pas. */
   function supplementKm(kmParcourus, kmInclus) {
+    if (kmInclus == null) return { kmEnPlus: 0, montant: 0 };
     const enPlus = Math.max(0, Math.round(kmParcourus) - kmInclus);
     return { kmEnPlus: enPlus, montant: enPlus * BAREME.prixKmSupplementaire };
   }
 
-  const api = { BAREME, chf, jours, erreurDates, calculer, remboursement, supplementKm };
+  const api = { BAREME, chf, jours, erreurDates, kmParJour, texteKm, calculer, remboursement, supplementKm };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.KarlyPrix = api;
 })(typeof window !== "undefined" ? window : globalThis);
