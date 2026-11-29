@@ -138,6 +138,7 @@ a.k-car:hover{background:var(--color-sunken)}
 .k-load .m{width:84px;height:56px;flex:none}
 .k-vide{text-align:center;padding:var(--space-6) var(--space-2);display:grid;gap:var(--space-3);justify-items:center}
 .k-vide .m{width:132px}
+.k-vide .m-duo{width:min(100%,264px)}
 .k-vide p{max-width:44ch}
 .k-vide .choix{display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:center}
 
@@ -217,6 +218,11 @@ fieldset{border:0;min-width:0}
 .fil li{justify-self:end;max-width:min(88%,46ch);display:grid;gap:var(--space-1);justify-items:end}
 .fil p{background:var(--color-navy);color:var(--color-on-navy);border-radius:var(--radius-card) var(--radius-card) var(--space-1) var(--radius-card);padding:var(--space-3) var(--space-4);white-space:pre-wrap;overflow-wrap:anywhere}
 .fil small{font-size:var(--text-xs);color:var(--color-text-muted)}
+.fil li.eux{justify-self:start;justify-items:start}
+.fil li.eux p{background:var(--color-sunken);color:var(--color-text);border-radius:var(--radius-card) var(--radius-card) var(--radius-card) var(--space-1)}
+.k-car.nonlu .extrait{color:var(--color-text);font-weight:600}
+.k-car .point{display:block;width:var(--space-3);height:var(--space-3);border-radius:50%;background:var(--color-navy);margin:var(--space-2) 0 0 auto}
+#rangement{display:grid;gap:var(--space-2);justify-items:start}
 
 /* ---------- louer sa voiture ---------- */
 .duo{display:grid;gap:var(--space-4);grid-template-columns:minmax(0,1fr)}

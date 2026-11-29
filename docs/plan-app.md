@@ -159,11 +159,15 @@ Quatre étapes au plus, avec la progression affichée. Les étapes déjà faites
 ### 2.4 Messages
 
 **M1. Liste des conversations.** Chacune montre la voiture, les dates et le dernier message. Elles sont triées par location active d'abord.
+- Trois filtres : **Tous** (sans les archivées), **Non lus**, **Archivés**. Le filtre choisi est gardé d'une visite à l'autre.
+- Une conversation est non lue tant qu'on ne l'a pas ouverte après la dernière réponse de l'autre personne.
+- Quand il n'y a rien à lire, deux voitures animées se répondent par bulles.
 
 **M2. Conversation**
 - En haut, un lien vers la location.
 - Le téléphone du propriétaire n'est visible qu'après la confirmation.
 - Un message qui propose de payer hors de Karly déclenche un avertissement : ce paiement n'est pas protégé.
+- « Archiver la conversation » la range dans le filtre Archivés, sans rien effacer. On la ressort avec « Désarchiver la conversation ».
 
 Une conversation s'ouvre aussi depuis la fiche voiture (« Poser une question ») et depuis la carte de la location.
 
