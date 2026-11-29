@@ -5,15 +5,22 @@
   "use strict";
 
   const P = window.KarlyPrix;
+  const L = window.KarlyLieux;
   const M = window.KarlyMascotte;
   const S = window.KarlyStockage;
   const etat = S.lire();
 
   const HEURE = 3600000;
-  const RAYON_KM = 30;
+  const RAYONS = [5, 10, 25, 50, 100, 200];   // en kilomètres, autour du lieu cherché
+  const RAYON_DEFAUT = 25;
+  const LIEU_DEFAUT = { nom: "Lausanne", canton: "VD", lat: 46.5218, lon: 6.633 };
+  const BOITES = [["automatique", "Boîte automatique"], ["manuelle", "Boîte manuelle"]];
+  /* La distance que le propriétaire laisse parcourir, comptée sur toute la location. */
+  const DISTANCES = [["", "Toutes les distances"], ["100", "Au moins 100 km"], ["250", "Au moins 250 km"], ["500", "Au moins 500 km"], ["1000", "Au moins 1'000 km"], ["illimite", "Distance illimitée"]];
+  const TRIS = [["distance", "Les plus proches"], ["prix", "Les moins chères"], ["prix-haut", "Les plus chères"], ["note", "Les mieux notées"]];
   const ANGLES = ["Avant", "Avant droit", "Côté droit", "Arrière droit", "Arrière", "Arrière gauche", "Côté gauche", "Avant gauche"];
   const NIVEAUX = ["Plein", "3/4", "1/2", "1/4", "Presque vide"];
-  const TYPES = [["tous", "Tous"], ["citadine", "Citadine"], ["compacte", "Compacte"], ["familiale", "Familiale"], ["utilitaire", "Utilitaire"]];
+  const TYPES = [["citadine", "Citadine"], ["compacte", "Compacte"], ["familiale", "Familiale"], ["utilitaire", "Utilitaire"]];
   const CLES = { main: "Remise en main propre", boite: "Boîte à clés à code", telephone: "Ouverture par le téléphone" };
   const PAIEMENTS = { twint: "TWINT", carte: "Carte bancaire" };
 
@@ -62,6 +69,7 @@
     return km.toFixed(km < 10 ? 1 : 0).replace(".", ",") + " km";
   }
   function fmtKm(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "'") + " km"; }
+  function fmtNote(n) { return Number(n).toFixed(1).replace(".", ","); }
 
   /* ---------- recherche : valeurs par défaut ---------- */
   function datesParDefaut() {
@@ -70,11 +78,22 @@
     d.setMinutes(d.getMinutes() > 30 ? 60 : d.getMinutes() > 0 ? 30 : 0);
     return { debut: pourChamp(d), fin: pourChamp(new Date(d.getTime() + 24 * HEURE)) };
   }
+  function coordonnees(x) { return !!x && Number.isFinite(x.lat) && Number.isFinite(x.lon); }
   function recherche() {
     const r = etat.recherche;
-    if (!r.lieu) r.lieu = "lausanne";
-    if (!r.type) r.type = "tous";
-    if (!r.tri) r.tri = "distance";
+    /* Le lieu : "moi" (avec la position), ou un lieu choisi { nom, lat, lon }.
+       Avant la saisie libre, c'était l'identifiant d'une ville : origine() le convertit. */
+    const lieuBon = r.lieu === "moi" ? coordonnees(r.position)
+      : typeof r.lieu === "string" ? !!r.lieu
+      : coordonnees(r.lieu) && typeof r.lieu.nom === "string" && !!r.lieu.nom;
+    if (!lieuBon) r.lieu = Object.assign({}, LIEU_DEFAUT);
+    if (!RAYONS.includes(r.rayon)) r.rayon = RAYON_DEFAUT;
+    /* Anciens filtres : le type de voiture et la réservation immédiate n'existent plus dans la recherche. */
+    if (r.auto && r.boite === undefined) r.boite = "automatique";
+    delete r.auto; delete r.type; delete r.immediat;
+    if (!BOITES.some(([id]) => id === r.boite)) r.boite = "";
+    if (!DISTANCES.some(([id]) => id === r.km)) r.km = "";
+    if (!TRIS.some(([id]) => id === r.tri)) r.tri = "distance";
     const passe = !r.debut || Number.isNaN(new Date(r.debut).getTime()) || new Date(r.debut).getTime() < Date.now();
     if (passe || !r.fin) Object.assign(r, datesParDefaut());
     return r;
@@ -95,9 +114,12 @@
   }
   function origine(d) {
     const r = recherche();
-    if (r.lieu === "moi" && r.position) return { nom: "ta position", lat: r.position.lat, lon: r.position.lon };
-    const v = d.villes.find((x) => x.id === r.lieu) || d.villes[0];
-    return v;
+    if (r.lieu === "moi") return { nom: "ta position", lat: r.position.lat, lon: r.position.lon };
+    if (typeof r.lieu === "string") {
+      const v = d.villes.find((x) => x.id === r.lieu);
+      r.lieu = v ? { nom: v.nom, lat: v.lat, lon: v.lon } : Object.assign({}, LIEU_DEFAUT);
+    }
+    return r.lieu;
   }
 
   /* ---------- réservations ---------- */
@@ -133,6 +155,35 @@
     return v.mode === "immediate"
       ? `<span class="k-badge ok">${ic("bolt")}Réservation immédiate</span>`
       : `<span class="k-badge warn">${ic("clock")}Sur demande${long ? " · réponse sous " + v.delaiReponseH + " h" : ""}</span>`;
+  }
+
+  /* ---------- note, propriétaire, kilomètres ---------- */
+  function noteVoiture(v) {
+    if (!(v.locations > 0) || !(v.note > 0)) return `<span class="etoiles">Pas encore louée</span>`;
+    return `<span class="etoiles">${ic("etoile")}<span class="sr">Note : </span><b>${fmtNote(v.note)}</b><span class="sr"> sur 5</span><span>· ${v.locations} ${v.locations > 1 ? "locations" : "location"}</span></span>`;
+  }
+  function prenomProprietaire(v) { return String((v.aMoi ? etat.compte && etat.compte.prenom : v.prenom) || "").trim(); }
+  /* La photo de profil du propriétaire. Tant qu'il n'y a pas de vrais comptes, c'est l'initiale du prénom. */
+  function avatar(v) {
+    const prenom = prenomProprietaire(v);
+    return `<span class="avatar" aria-hidden="true">${prenom ? esc(prenom.slice(0, 1).toUpperCase()) : ic("user")}</span>`;
+  }
+  function proprietaire(v) {
+    const prenom = prenomProprietaire(v);
+    return `<span class="hote">${avatar(v)}<span><span class="sr">Propriétaire : </span>${prenom ? esc(prenom) : "Propriétaire"}</span></span>`;
+  }
+  /* prix : le résultat de KarlyPrix.calculer, gardé tel quel dans les réservations. */
+  function phraseKm(prix, court) {
+    if (prix.kmIllimites) return court ? "Illimités, sans supplément" : "<b>Kilomètres illimités</b>, sans supplément au kilomètre.";
+    return court ? `${prix.kmInclus} km inclus, puis ${chf(prix.prixKmSupplementaire)} par km`
+      : `<b>${prix.kmInclus} km inclus</b>, puis ${chf(prix.prixKmSupplementaire)} par kilomètre en plus.`;
+  }
+  /* Le contenu d'une carte de voiture, dans la recherche comme dans l'aperçu d'une annonce. */
+  function corpsCarte(v, lieu, prix, sousPrix, badge) {
+    return `${visuel(v, "pic", "carte")}
+      <span class="bas"><span class="mid"><b class="nom">${esc(v.modele)} <span class="an">${v.annee}</span></b><span class="ou">${lieu}</span>
+        ${noteVoiture(v)}<span class="ou">Boîte ${esc(v.boite)} · ${prix.kmIllimites ? "km illimités" : prix.kmInclus + " km inclus"}</span>${badge || ""}${proprietaire(v)}</span>
+      <span class="price"><b>${chf(prix.total)}</b><small>${sousPrix}</small></span></span>`;
   }
 
   /* ---------- photos des voitures ---------- */
@@ -234,91 +285,189 @@
   async function vueRechercher(moi) {
     const r = recherche();
     const prochaine = etat.reservations.filter((x) => ACTIVES.includes(x.statut)).sort((a, b) => new Date(a.debut) - new Date(b.debut))[0];
+    const nomLieu = () => (r.lieu === "moi" ? "Autour de moi" : typeof r.lieu === "string" ? "" : r.lieu.nom);
+    const options = (choix, valeur) => choix.map(([id, nom]) => `<option value="${id}"${String(valeur) === String(id) ? " selected" : ""}>${nom}</option>`).join("");
     afficher(`<section class="page">
       ${prochaine ? `<a class="bandeau" href="#/location/${esc(prochaine.id)}">${badgeStatut(prochaine.statut)}<span><b>${esc(prochaine.voiture.modele)}</b> · ${esc(quand(prochaine.debut))}</span>${ic("next")}</a>` : ""}
       <h1 class="t-1" id="titre" tabindex="-1">Où et quand ?</h1>
       <form class="recherche k-card" id="f-recherche" novalidate>
-        <label class="k-field"><span>Lieu</span><select id="lieu" disabled><option>Chargement…</option></select></label>
+        <div class="k-field lieu" id="c-lieu">
+          <label class="k-legend" for="lieu">Lieu</label>
+          <div class="combo">
+            <input id="lieu" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lieux" aria-describedby="e-lieu"
+              autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" maxlength="60" placeholder="Ville, village ou code postal" value="${esc(nomLieu())}">
+            <ul id="lieux" role="listbox" aria-label="Lieux proposés" hidden></ul>
+          </div>
+          <span id="e-lieu"></span>
+          <button type="button" class="k-link moi" id="moi">${ic("pin")}Autour de moi</button>
+        </div>
+        <label class="k-field"><span>Rayon</span><select id="rayon">${options(RAYONS.map((n) => [n, n + " km"]), r.rayon)}</select></label>
         <label class="k-field"><span>Départ</span><input type="datetime-local" id="debut" step="1800" value="${esc(r.debut)}"></label>
         <label class="k-field"><span>Retour</span><input type="datetime-local" id="fin" step="1800" value="${esc(r.fin)}"></label>
       </form>
       <div class="filtres" role="group" aria-label="Filtres">
-        ${TYPES.map(([id, nom]) => `<button type="button" class="k-chip" data-type="${id}" aria-pressed="${r.type === id}">${nom}</button>`).join("")}
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" class="k-chip" data-bascule="immediat" aria-pressed="${!!r.immediat}">Réservation immédiate</button>
-        <button type="button" class="k-chip" data-bascule="auto" aria-pressed="${!!r.auto}">Boîte automatique</button>
+        ${BOITES.map(([id, nom]) => `<button type="button" class="k-chip" data-boite="${id}" aria-pressed="${r.boite === id}">${nom}</button>`).join("")}
+        <label class="k-field tri"><span class="sr">Distance incluse dans la location</span><select id="km">${options(DISTANCES, r.km)}</select></label>
       </div>
       <div id="resultats">${`<div class="k-load" role="status"><span data-m="drive"></span><span>Recherche des voitures…</span></div>` + squelettes(true)}</div>
     </section>`);
 
     const zone = $("#resultats");
-    const rafraichir = () => { if (donnees && moi === jeton) { zone.innerHTML = resultats(donnees); M.remplir(zone); poserPhotos(zone); brancherResultats(); } };
-
-    $("#debut").addEventListener("change", (e) => { r.debut = e.target.value; sauver(); rafraichir(); });
-    $("#fin").addEventListener("change", (e) => { r.fin = e.target.value; sauver(); rafraichir(); });
-    $$("[data-type]").forEach((b) => b.addEventListener("click", () => {
-      r.type = b.dataset.type; sauver();
-      $$("[data-type]").forEach((x) => x.setAttribute("aria-pressed", x === b));
-      rafraichir();
-    }));
-    $$("[data-bascule]").forEach((b) => b.addEventListener("click", () => {
-      r[b.dataset.bascule] = !r[b.dataset.bascule]; sauver();
-      b.setAttribute("aria-pressed", !!r[b.dataset.bascule]);
-      rafraichir();
-    }));
-
-    function brancherResultats() {
-      const tri = $("#tri");
-      if (tri) tri.addEventListener("change", () => { r.tri = tri.value; sauver(); rafraichir(); $("#tri").focus(); });
-      $$("[data-action]", zone).forEach((b) => b.addEventListener("click", () => {
-        if (b.dataset.action === "sans-filtres") {
-          r.type = "tous"; r.immediat = false; r.auto = false;
-          $$("[data-type]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.type === "tous"));
-          $$("[data-bascule]").forEach((x) => x.setAttribute("aria-pressed", "false"));
-        }
-        if (b.dataset.action === "ville") { r.lieu = b.dataset.ville; $("#lieu").value = r.lieu; }
-        if (b.dataset.action === "dates") { Object.assign(r, datesParDefaut()); $("#debut").value = r.debut; $("#fin").value = r.fin; }
-        sauver(); rafraichir(); $("#titre").focus();
-      }));
-    }
-
-    let d;
-    try { d = await charger(); }
-    catch (e) {
-      if (moi !== jeton) return;
+    const champ = $("#lieu"), propositions = $("#lieux"), boutonMoi = $("#moi");
+    let echec = false;      // les voitures n'ont pas pu être chargées
+    const montrerEchec = () => {
       zone.innerHTML = `<div class="k-vide"><h2 class="t-3">Les voitures ne s'affichent pas</h2><p class="muted">${esc(TEXTE_ERREUR())}</p><button class="k-btn" id="reessayer">Réessayer</button></div>`;
       $("#reessayer").addEventListener("click", rendre);
-      return;
-    }
-    if (moi !== jeton) return;
+    };
+    const rafraichir = () => {
+      if (moi !== jeton) return;
+      if (!donnees) { if (echec) montrerEchec(); return; }
+      zone.innerHTML = resultats(donnees); M.remplir(zone); poserPhotos(zone); brancherResultats();
+    };
+    const majFiltres = () => {
+      $$("[data-boite]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.boite === r.boite));
+      $("#km").value = r.km; $("#rayon").value = r.rayon;
+    };
 
-    const lieu = $("#lieu");
-    if (r.lieu !== "moi" && !d.villes.some((v) => v.id === r.lieu)) r.lieu = d.villes[0].id;
-    if (r.lieu === "moi" && !r.position) r.lieu = d.villes[0].id;
-    lieu.innerHTML = `<option value="moi">Autour de moi</option>` + d.villes.map((v) => `<option value="${esc(v.id)}">${esc(v.nom)}</option>`).join("");
-    lieu.value = r.lieu;
-    lieu.disabled = false;
-    lieu.addEventListener("change", () => {
-      if (lieu.value !== "moi") { r.lieu = lieu.value; sauver(); rafraichir(); return; }
-      const avant = r.lieu;
+    $("#f-recherche").addEventListener("submit", (e) => e.preventDefault());
+    $("#debut").addEventListener("change", (e) => { r.debut = e.target.value; sauver(); rafraichir(); });
+    $("#fin").addEventListener("change", (e) => { r.fin = e.target.value; sauver(); rafraichir(); });
+    $("#rayon").addEventListener("change", (e) => { r.rayon = Number(e.target.value); sauver(); rafraichir(); });
+    $("#km").addEventListener("change", (e) => { r.km = e.target.value; sauver(); rafraichir(); });
+    $$("[data-boite]").forEach((b) => b.addEventListener("click", () => {
+      r.boite = r.boite === b.dataset.boite ? "" : b.dataset.boite;
+      sauver(); majFiltres(); rafraichir();
+    }));
+
+    /* ---------- le lieu : on écrit, des lieux sont proposés ---------- */
+    let trouves = [];      // les lieux proposés sous le champ
+    let actif = -1;        // celui que les flèches du clavier désignent
+    let tour = 0;          // ignore les réponses d'une saisie déjà dépassée
+    const message = (texte, estErreur) => {
+      $("#e-lieu").innerHTML = !texte ? "" : estErreur ? erreur(texte) : `<small role="status">${esc(texte)}</small>`;
+      $("#c-lieu").classList.toggle("err", !!texte && !!estErreur);
+      if (texte && estErreur) champ.setAttribute("aria-invalid", "true"); else champ.removeAttribute("aria-invalid");
+    };
+    const fermer = () => {
+      trouves = []; actif = -1; propositions.hidden = true; propositions.innerHTML = "";
+      champ.setAttribute("aria-expanded", "false"); champ.removeAttribute("aria-activedescendant");
+    };
+    const designer = (i) => {
+      actif = i;
+      $$("[role=option]", propositions).forEach((li, k) => li.setAttribute("aria-selected", k === i));
+      if (i >= 0) champ.setAttribute("aria-activedescendant", "lieu-" + i); else champ.removeAttribute("aria-activedescendant");
+    };
+    /* Renvoie les lieux trouvés ; null si la liste n'a pas pu être chargée ; rien si la saisie a changé entre-temps. */
+    function proposer() {
+      const texte = champ.value, n = ++tour;
+      message("");
+      if (L.norme(texte).length < 2) { fermer(); return Promise.resolve([]); }
+      return L.charger().then((liste) => {
+        if (moi !== jeton || n !== tour) return undefined;
+        const liste6 = L.chercher(liste, texte, 6);
+        if (!liste6.length) { fermer(); message("Aucun lieu de Suisse ne correspond pour l'instant."); return liste6; }
+        trouves = liste6;
+        propositions.innerHTML = trouves.map((p, i) => `<li role="option" id="lieu-${i}" data-i="${i}" aria-selected="false">${ic("pin")}<b>${esc(p.nom)}</b><span>${esc(p.npa)} · ${esc(p.canton)}</span></li>`).join("");
+        propositions.hidden = false; champ.setAttribute("aria-expanded", "true"); designer(-1);
+        return liste6;
+      }, () => {
+        if (moi !== jeton || n !== tour) return undefined;
+        fermer();
+        message(navigator.onLine === false ? "Tu es hors ligne : la liste des lieux n'est pas disponible. Essaie « Autour de moi »." : "La liste des lieux n'a pas pu être chargée. Vérifie ta connexion, puis réessaie.", true);
+        return null;
+      });
+    }
+    function choisir(p) {
+      r.lieu = { nom: p.nom, canton: p.canton, lat: p.lat, lon: p.lon };
+      champ.value = p.nom; fermer(); message(""); sauver(); rafraichir();
+    }
+    /* À la touche Entrée ou en quittant le champ : on prend le lieu désigné, sinon le premier proposé. */
+    function valider() {
+      const texte = champ.value.trim();
+      if (!texte || texte === nomLieu()) { tour++; champ.value = nomLieu(); fermer(); message(""); return; }
+      if (actif >= 0 && trouves[actif]) { choisir(trouves[actif]); return; }
+      if (L.norme(texte).length < 2) { fermer(); message("Écris au moins deux lettres, ou un code postal.", true); return; }
+      proposer().then((liste) => {
+        if (!liste) return;
+        if (liste.length) choisir(liste[0]);
+        else message("Ce lieu est introuvable. Vérifie l'orthographe, ou écris un code postal.", true);
+      });
+    }
+    champ.addEventListener("focus", () => champ.select());
+    champ.addEventListener("input", proposer);
+    champ.addEventListener("blur", () => { if (moi === jeton && champ.isConnected && !champ.disabled) valider(); });
+    champ.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!trouves.length) { proposer(); return; }
+        const pas = e.key === "ArrowDown" ? 1 : -1;
+        designer(actif < 0 ? (pas > 0 ? 0 : trouves.length - 1) : (actif + pas + trouves.length) % trouves.length);
+      } else if (e.key === "Enter") { e.preventDefault(); valider(); }
+      else if (e.key === "Escape") { tour++; champ.value = nomLieu(); fermer(); message(""); champ.select(); }
+    });
+    /* Le champ garde le focus pendant qu'on touche une proposition : sinon elle disparaîtrait avant le clic. */
+    propositions.addEventListener("mousedown", (e) => e.preventDefault());
+    propositions.addEventListener("click", (e) => {
+      const li = e.target.closest("[role=option]");
+      if (li && trouves[li.dataset.i]) choisir(trouves[li.dataset.i]);
+    });
+
+    boutonMoi.addEventListener("click", () => {
+      const fini = () => { boutonMoi.disabled = false; champ.disabled = false; champ.value = nomLieu(); };
       const refuse = () => {
         if (moi !== jeton) return;
-        r.lieu = avant === "moi" ? d.villes[0].id : avant; lieu.value = r.lieu; lieu.disabled = false;
-        avisLieu = "Ta position n'est pas disponible. Choisis une ville dans la liste.";
-        sauver(); rafraichir();
+        fini();
+        avisLieu = "Ta position n'est pas disponible. Écris un lieu à la place.";
+        rafraichir();
       };
+      tour++; fermer(); message("");
       if (!navigator.geolocation) { refuse(); return; }
-      lieu.disabled = true;
+      boutonMoi.disabled = true; champ.disabled = true;
       zone.innerHTML = `<div class="k-load" role="status"><span data-m="drive"></span><span>Recherche de ta position…</span></div>`;
       M.remplir(zone);
       navigator.geolocation.getCurrentPosition((pos) => {
         if (moi !== jeton) return;
         r.lieu = "moi"; r.position = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-        lieu.disabled = false; sauver(); rafraichir();
+        fini(); sauver(); rafraichir();
       }, refuse, { timeout: 10000, maximumAge: 300000 });
     });
+
+    function brancherResultats() {
+      const tri = $("#tri");
+      if (tri) tri.addEventListener("change", () => { r.tri = tri.value; sauver(); rafraichir(); $("#tri").focus(); });
+      $$("[data-action]", zone).forEach((b) => b.addEventListener("click", () => {
+        if (b.dataset.action === "lieu") { champ.focus(); return; }
+        if (b.dataset.action === "sans-filtres") { r.boite = ""; r.km = ""; }
+        if (b.dataset.action === "rayon") r.rayon = Number(b.dataset.rayon);
+        if (b.dataset.action === "dates") { Object.assign(r, datesParDefaut()); $("#debut").value = r.debut; $("#fin").value = r.fin; }
+        sauver(); majFiltres(); rafraichir(); $("#titre").focus();
+      }));
+    }
+
+    /* La liste des lieux se charge sans attendre : elle sera prête à la première lettre, même hors ligne ensuite. */
+    L.charger().catch(() => undefined);
+
+    let d;
+    try { d = await charger(); }
+    catch (e) {
+      if (moi !== jeton) return;
+      echec = true; montrerEchec();
+      return;
+    }
+    if (moi !== jeton) return;
+    origine(d);
+    if (document.activeElement !== champ) champ.value = nomLieu();
     rafraichir();
   }
+
+  const TRI = {
+    distance: (a, b) => a.km - b.km,
+    prix: (a, b) => a.prix.total - b.prix.total || a.km - b.km,
+    "prix-haut": (a, b) => b.prix.total - a.prix.total || a.km - b.km,
+    /* Une voiture pas encore louée n'a pas de note : elle passe après les autres. */
+    note: (a, b) => noteDe(b.v) - noteDe(a.v) || (b.v.locations || 0) - (a.v.locations || 0) || a.km - b.km,
+  };
+  function noteDe(v) { return v.locations > 0 && v.note > 0 ? v.note : 0; }
 
   function resultats(d) {
     const r = recherche();
@@ -330,30 +479,34 @@
         <button class="k-btn sec" data-action="dates">Remettre les dates proposées</button></div>`;
     }
     const o = origine(d);
-    const proches = toutesVoitures(d).map((v) => ({ v, km: distance(o, v) })).filter((x) => x.km <= RAYON_KM);
-    const liste = proches.filter((x) => (r.type === "tous" || x.v.type === r.type) && (!r.immediat || x.v.mode === "immediate") && (!r.auto || x.v.boite === "automatique"))
-      .map((x) => Object.assign(x, { prix: P.calculer(x.v, r.debut, r.fin) }));
-    liste.sort((a, b) => (r.tri === "prix" ? a.prix.total - b.prix.total || a.km - b.km : a.km - b.km));
+    const toutes = toutesVoitures(d).map((v) => ({ v, km: distance(o, v) }));
+    const proches = toutes.filter((x) => x.km <= r.rayon);
+    const seuil = r.km === "illimite" ? Infinity : Number(r.km) || 0;
+    const liste = proches.map((x) => Object.assign(x, { prix: P.calculer(x.v, r.debut, r.fin) }))
+      .filter((x) => (!r.boite || x.v.boite === r.boite) && (x.prix.kmIllimites || x.prix.kmInclus >= seuil));
+    liste.sort(TRI[r.tri] || TRI.distance);
     const n = P.jours(r.debut, r.fin);
     const duree = `<p class="muted small" id="duree">Durée : ${n} ${n > 1 ? "jours" : "jour"}. Le prix affiché est le total, assurance et frais compris.</p>`;
 
     if (!proches.length) {
-      return avis + `<div class="k-vide"><span data-m="sleep"></span><h2 class="t-3">Aucune voiture à moins de ${RAYON_KM} km</h2>
-        <p class="muted">Karly ne couvre pour l'instant que quelques villes de Suisse romande.</p>
-        <div class="choix">${d.villes.map((v) => `<button class="k-btn quiet" data-action="ville" data-ville="${esc(v.id)}">Chercher à ${esc(v.nom)}</button>`).join("")}</div></div>`;
+      /* On dit où est la voiture la plus proche, et on propose le plus petit rayon qui l'atteint. */
+      const plusProche = toutes.slice().sort((a, b) => a.km - b.km)[0];
+      const rayon = plusProche && RAYONS.find((x) => x > r.rayon && x >= plusProche.km);
+      return avis + `<div class="k-vide"><span data-m="flash"></span><h2 class="t-3">Aucune voiture à moins de ${r.rayon} km</h2>
+        ${plusProche ? `<p class="muted">La voiture la plus proche est à ${fmtDistance(plusProche.km)} de ${esc(o.nom)}.</p>` : ""}
+        ${rayon ? `<button class="k-btn sec" data-action="rayon" data-rayon="${rayon}">Élargir à ${rayon} km</button>`
+          : `<button class="k-btn sec" data-action="lieu">Chercher ailleurs</button>`}</div>`;
     }
     if (!liste.length) {
       return avis + `<div class="k-vide"><h2 class="t-3">Aucune voiture avec ces filtres</h2><p class="muted">${proches.length} ${proches.length > 1 ? "voitures sont disponibles" : "voiture est disponible"} près de ${esc(o.nom)} sans les filtres.</p>
         <button class="k-btn sec" data-action="sans-filtres">Retirer les filtres</button></div>`;
     }
     return avis + `<div class="entete"><h2 class="t-2">${liste.length} ${liste.length > 1 ? "voitures" : "voiture"} près de ${esc(o.nom)}</h2>
-        <label class="k-field tri"><span class="sr">Trier par</span><select id="tri"><option value="distance"${r.tri === "distance" ? " selected" : ""}>Les plus proches</option><option value="prix"${r.tri === "prix" ? " selected" : ""}>Les moins chères</option></select></label></div>
+        <label class="k-field tri"><span class="sr">Trier par</span><select id="tri">${TRIS.map(([id, nom]) => `<option value="${id}"${r.tri === id ? " selected" : ""}>${nom}</option>`).join("")}</select></label></div>
       ${duree}
       <ul class="liste grille">${liste.map(({ v, km, prix }) => `<li><a class="k-car grand" href="#/voiture/${esc(v.id)}">
-        ${visuel(v, "pic", "carte")}
-        <span class="bas"><span class="mid"><b class="nom">${esc(v.modele)} <span class="an">${v.annee}</span></b><span class="ou">${esc(v.quartier)}${v.aMoi ? "" : " · " + fmtDistance(km)}</span>
-          ${v.aMoi ? `<span class="k-badge plain">Ta voiture</span>` : chevauche(v.id, r.debut, r.fin) ? `<span class="k-badge plain">Déjà réservée par toi</span>` : badgeMode(v)}</span>
-        <span class="price"><b>${chf(prix.total)}</b><small>au total</small></span></span></a></li>`).join("")}</ul>`;
+        ${corpsCarte(v, esc(v.quartier) + (v.aMoi ? "" : " · à " + fmtDistance(km)), prix, "au total",
+          v.aMoi ? `<span class="k-badge plain">Ta voiture</span>` : chevauche(v.id, r.debut, r.fin) ? `<span class="k-badge plain">Déjà réservée par toi</span>` : "")}</a></li>`).join("")}</ul>`;
   }
 
   /* ================= FICHE VOITURE ================= */
@@ -368,6 +521,8 @@
     const r = recherche();
     const ville = d.villes.find((x) => x.id === v.ville);
     const B = P.BAREME;
+    const kmJour = P.kmParJour(v);
+    const prenom = prenomProprietaire(v);
 
     afficher(`<section class="page fiche">
       ${retour("#/", "Retour aux voitures")}
@@ -375,7 +530,7 @@
       ${v.aMoi ? `<ul class="galerie">${[1, 2].map((k) => `<li><img class="photo" data-photo="voiture|${esc(v.id)}|${k}" data-absente="retirer" alt="${k === 1 ? "Intérieur" : "Coffre"}" width="600" height="400"></li>`).join("")}</ul>` : ""}
       <h1 class="t-1" id="titre" tabindex="-1">${esc(v.modele)} <span class="an">${v.annee}</span></h1>
       <p class="muted">${esc(v.quartier)}, ${esc(ville ? ville.nom : "")}${v.aMoi ? "" : " · à " + fmtDistance(distance(origine(d), v))}</p>
-      <div class="rang">${badgeMode(v, true)}</div>
+      <div class="rang">${badgeMode(v, true)}${noteVoiture(v)}</div>
       <div class="rang"><span class="k-chip">${v.places} places</span><span class="k-chip">Boîte ${esc(v.boite)}</span><span class="k-chip">${esc(v.energie)}</span></div>
 
       <div class="k-card k-total">
@@ -390,7 +545,7 @@
       <h2 class="t-3">Ce qui est compris</h2>
       <ul class="points">
         <li>${ic("shield")}<span><b>Assurance</b> avec une franchise de ${chf(B.franchiseDeBase)}. La franchise est la part des dégâts qui reste à ta charge en cas de sinistre. Tu peux la réduire à l'étape suivante.</span></li>
-        <li>${ic("road")}<span><b>${B.kmInclusParJour} km par jour</b> inclus, puis ${chf(B.prixKmSupplementaire)} par kilomètre en plus.</span></li>
+        <li>${ic("road")}<span>${kmJour === Infinity ? "<b>Kilomètres illimités</b>, sans supplément au kilomètre." : `<b>${kmJour} km par jour</b> inclus, puis ${chf(B.prixKmSupplementaire)} par kilomètre en plus.`}</span></li>
         <li>${ic("lock")}<span><b>Caution de ${chf(v.caution)}</b>, bloquée au départ et rendue automatiquement ${B.liberationCautionJours} jours après le retour.</span></li>
       </ul>
 
@@ -401,10 +556,8 @@
       </ul>
 
       <h2 class="t-3">Le propriétaire</h2>
-      <ul class="points">
-        <li>${ic("user")}<span><b>${v.proprietaire === "professionnel" ? "Professionnel" : "Particulier"}</b>${v.mode === "demande" ? `. Répond aux demandes sous ${v.delaiReponseH} h.` : ". Accepte les réservations immédiates."}</span></li>
-        <li>${ic("star")}<span>Pas encore d'avis pour cette voiture.</span></li>
-      </ul>
+      <div class="hote grand">${avatar(v)}<span><b>${prenom ? esc(prenom) : "Propriétaire"}</b>
+        <span class="muted small">${v.proprietaire === "professionnel" ? "Professionnel" : "Particulier"}. ${v.mode === "demande" ? `Répond aux demandes sous ${v.delaiReponseH} h.` : "Accepte les réservations immédiates."}</span></span></div>
       ${v.aMoi ? "" : `<a class="k-btn quiet debut" href="#/messages/v-${esc(v.id)}">${ic("chat")}Poser une question</a>`}
 
       <h2 class="t-3">Les règles</h2>
@@ -560,7 +713,7 @@
       <ul class="points">
         <li>${ic("lock")}<span><b>Caution de ${chf(p.caution)}</b>, à part du total. Bloquée au départ, le ${esc(jour(r.debut))}. Rendue automatiquement le ${esc(jour(p.liberationCaution))}.</span></li>
         <li>${ic("shield")}<span><b>${esc(B.protections[b.protection].nom)}</b> : ${p.franchise ? "franchise de " + chf(p.franchise) : "aucune franchise à ta charge"}.</span></li>
-        <li>${ic("road")}<span><b>${p.kmInclus} km inclus</b>, puis ${chf(p.prixKmSupplementaire)} par kilomètre en plus.</span></li>
+        <li>${ic("road")}<span>${phraseKm(p)}</span></li>
         <li>${ic("pin")}<span><b>${esc(v.quartier)}, ${esc(ville ? ville.nom : "")}</b> · ${esc(CLES[v.cles] || CLES.main)}.</span></li>
         <li>${ic("clock")}<span>Annulation gratuite jusqu'à ${B.annulationGratuiteHeures} h avant le départ. Ensuite, la première journée (${chf(p.premierJour)}) reste due.</span></li>
         <li>${ic("card")}<span>Paiement par <b>${esc(PAIEMENTS[etat.paiement] || "")}</b>. <a href="#/profil">Changer</a></span></li>
@@ -772,7 +925,7 @@
         <div><dt>Retour</dt><dd>${esc(quand(r.fin))}</dd></div>
         <div><dt>Lieu</dt><dd>${esc(v.quartier)}, ${esc(v.villeNom)}<br><a href="${esc(gps)}" target="_blank" rel="noopener">Ouvrir la carte</a></dd></div>
         <div><dt>Clés</dt><dd>${esc(CLES[v.cles] || CLES.main)}</dd></div>
-        <div><dt>Kilomètres</dt><dd>${p.kmInclus} km inclus, puis ${chf(p.prixKmSupplementaire)} par km${dep ? "<br>Compteur au départ : " + fmtKm(dep.km) : ""}${ret ? "<br>Compteur au retour : " + fmtKm(ret.km) + "<br>Parcourus : " + fmtKm(ret.km - dep.km) : ""}</dd></div>
+        <div><dt>Kilomètres</dt><dd>${phraseKm(p, true)}${dep ? "<br>Compteur au départ : " + fmtKm(dep.km) : ""}${ret ? "<br>Compteur au retour : " + fmtKm(ret.km) + "<br>Parcourus : " + fmtKm(ret.km - dep.km) : ""}</dd></div>
         ${dep ? `<div><dt>${carburant}</dt><dd>Au départ : ${esc(dep.carburant)}${ret ? "<br>Au retour : " + esc(ret.carburant) : "<br>Attendu au retour : " + esc(dep.carburant)}</dd></div>` : ""}
         <div><dt>Caution</dt><dd>${chf(p.caution)}, ${r.statut === "terminee" ? "libérée le " + esc(jour(r.final.liberationCaution)) : actifs ? "bloquée au départ, libérée le " + esc(jour(p.liberationCaution)) : "non bloquée"}</dd></div>
       </dl>
@@ -1013,7 +1166,51 @@
   }
   function fil(messages) {
     if (!messages.length) return `<p class="muted">Aucun message pour l'instant. Écris ta question au propriétaire.</p>`;
-    return `<ol class="fil">${messages.map((m) => `<li><p>${esc(m.texte)}</p><small>${esc(quand(m.date))}</small></li>`).join("")}</ol>`;
+    return `<ol class="fil">${messages.map((m) => `<li${m.de === "moi" ? "" : ` class="eux"`}><p>${esc(m.texte)}</p><small>${m.exemple ? "Réponse d'exemple · " : ""}${esc(quand(m.date))}</small></li>`).join("")}</ol>`;
+  }
+  /* Non lue : le dernier message vient de l'autre personne et la conversation n'a pas été ouverte depuis. */
+  function nonLue(c) {
+    const m = dernier(c);
+    return m.de !== "moi" && !(c.luLe && new Date(c.luLe) >= new Date(m.date));
+  }
+  const FILTRES_MESSAGES = [["tous", "Tous"], ["nonlus", "Non lus"], ["archives", "Archivés"]];
+
+  /* Personne ne répond encore derrière la maquette. Pour qu'on voie une conversation vivre (message reçu,
+     non lu), une réponse d'exemple arrive peu après un envoi. Elle est toujours signalée comme exemple.
+     L'heure prévue est gardée avec la conversation : la réponse arrive aussi si l'app a été fermée entre-temps. */
+  const DELAI_EXEMPLE = 8000;
+  const REPONSES_EXEMPLE = [
+    "Bonjour, merci pour ton message. Je regarde ça et je te réponds dans la journée.",
+    "Bien reçu. Je vérifie et je te confirme ce soir.",
+    "Merci pour ta question. Je reviens vers toi dès que j'ai l'information.",
+  ];
+  let surExemple = null;   // ce que l'écran affiché fait quand une réponse arrive
+  let minuterieExemple = 0;
+
+  function livrerExemples() {
+    const maintenant = Date.now();
+    let livre = false;
+    etat.conversations.forEach((c) => {
+      if (!c.exempleLe) return;
+      const prevu = new Date(c.exempleLe).getTime();
+      if (prevu > maintenant) return;
+      const rang = c.messages.filter((m) => m.exemple).length;
+      c.messages.push({ de: "proprio", exemple: true, texte: REPONSES_EXEMPLE[rang % REPONSES_EXEMPLE.length],
+        date: isNaN(prevu) ? new Date().toISOString() : c.exempleLe });
+      delete c.exempleLe;
+      livre = true;
+    });
+    if (livre) S.ecrire();
+    return livre;
+  }
+  function programmerExemples() {
+    clearTimeout(minuterieExemple);
+    const prevus = etat.conversations.filter((c) => c.exempleLe).map((c) => new Date(c.exempleLe).getTime() || 0);
+    if (!prevus.length) return;
+    minuterieExemple = setTimeout(() => {
+      if (livrerExemples() && surExemple) surExemple();
+      programmerExemples();
+    }, Math.max(0, Math.min(...prevus) - Date.now()) + 50);
   }
 
   function vueMessages() {
@@ -1022,24 +1219,77 @@
       return;
     }
     const active = (c) => { const r = c.reservationId && reservation(c.reservationId); return r && ACTIVES.includes(r.statut) ? 1 : 0; };
-    const liste = etat.conversations.filter((c) => c.messages.length)
-      .sort((a, b) => active(b) - active(a) || new Date(dernier(b).date) - new Date(dernier(a).date));
-    if (!liste.length) {
-      afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">Messages</h1>
-        <div class="k-vide"><h2 class="t-3">Aucun message pour l'instant</h2>
+    /* « Tous » ne montre pas les conversations archivées : elles ont leur propre filtre. */
+    const ranger = () => {
+      const toutes = etat.conversations.filter((c) => c.messages.length)
+        .sort((a, b) => active(b) - active(a) || new Date(dernier(b).date) - new Date(dernier(a).date));
+      return {
+        tous: toutes.filter((c) => !c.archivee),
+        nonlus: toutes.filter((c) => !c.archivee && nonLue(c)),
+        archives: toutes.filter((c) => c.archivee),
+      };
+    };
+    let par = ranger();
+    const libelle = (id, nom) => nom + (id === "nonlus" && par.nonlus.length ? `<span class="compte"><span class="sr">, </span>${par.nonlus.length}</span>` : "");
+    if (!par[etat.filtreMessages]) etat.filtreMessages = "tous";
+
+    const ligne = (c) => {
+      const r = c.reservationId && reservation(c.reservationId);
+      const m = dernier(c);
+      const neuf = nonLue(c);
+      return `<li><a class="k-car${neuf ? " nonlu" : ""}" href="#/messages/${esc(c.cle)}">${visuel(c.voiture, "pic")}
+        <span class="mid"><b class="nom">${esc(c.voiture.modele)}</b><span class="ou">${r ? esc(quand(r.debut)) + " → " + esc(quand(r.fin)) : "Question avant de réserver"}</span>
+          <span class="extrait">${neuf ? `<span class="sr">Non lu : </span>` : ""}${m.de === "moi" ? "Toi : " : ""}${esc(m.texte)}</span></span>
+        <span class="price"><small>${esc(quandCourt(m.date))}</small>${neuf ? `<i class="point" aria-hidden="true"></i>` : ""}</span></a></li>`;
+    };
+    const rien = (filtre) => {
+      if (filtre === "archives") return `<div class="k-vide"><h2 class="t-3">Aucune conversation archivée</h2>
+        <p class="muted">Pour ranger une conversation terminée, ouvre-la, puis choisis «&nbsp;Archiver la conversation&nbsp;».</p></div>`;
+      if (filtre === "nonlus") return `<div class="k-vide"><span data-m="talk"></span><h2 class="t-3">Aucun message non lu</h2>
+        <p class="muted">Tu es à jour. Les réponses des propriétaires s'afficheront ici.</p>
+        ${par.tous.length ? `<button type="button" class="k-btn quiet" data-aller="tous">Voir tous les messages</button>` : ""}</div>`;
+      if (par.archives.length) return `<div class="k-vide"><span data-m="talk"></span><h2 class="t-3">Aucune conversation en cours</h2>
+        <p class="muted">Tes conversations sont rangées dans les archivés.</p>
+        <button type="button" class="k-btn quiet" data-aller="archives">Voir les archivés</button></div>`;
+      return `<div class="k-vide"><span data-m="talk"></span><h2 class="t-3">Aucun message pour l'instant</h2>
         <p class="muted">Tu peux écrire à un propriétaire depuis la fiche de sa voiture, ou depuis une de tes locations.</p>
-        <a class="k-btn" href="#/">Trouver une voiture</a></div></section>`);
-      return;
-    }
+        <a class="k-btn" href="#/">Trouver une voiture</a></div>`;
+    };
+
     afficher(`<section class="page etroit"><h1 class="t-1" id="titre" tabindex="-1">Messages</h1>
-      <ul class="liste">${liste.map((c) => {
-        const r = c.reservationId && reservation(c.reservationId);
-        const m = dernier(c);
-        return `<li><a class="k-car" href="#/messages/${esc(c.cle)}">${visuel(c.voiture, "pic")}
-          <span class="mid"><b class="nom">${esc(c.voiture.modele)}</b><span class="ou">${r ? esc(quand(r.debut)) + " → " + esc(quand(r.fin)) : "Question avant de réserver"}</span>
-            <span class="extrait">Toi : ${esc(m.texte)}</span></span>
-          <span class="price"><small>${esc(quandCourt(m.date))}</small></span></a></li>`;
-      }).join("")}</ul></section>`);
+      <div class="filtres" role="group" aria-label="Filtrer les conversations">
+        ${FILTRES_MESSAGES.map(([id, nom]) => `<button type="button" class="k-chip" data-filtre="${id}" aria-pressed="${etat.filtreMessages === id}">${libelle(id, nom)}</button>`).join("")}
+      </div>
+      <div id="conversations"></div></section>`);
+
+    const zone = $("#conversations");
+    const montrer = () => {
+      const filtre = etat.filtreMessages;
+      zone.innerHTML = par[filtre].length ? `<ul class="liste">${par[filtre].map(ligne).join("")}</ul>` : rien(filtre);
+      M.remplir(zone);
+      poserPhotos(zone);
+    };
+    const choisir = (filtre) => {
+      etat.filtreMessages = filtre; sauver();
+      $$("[data-filtre]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.filtre === filtre));
+      montrer();
+    };
+    $$("[data-filtre]").forEach((b) => b.addEventListener("click", () => choisir(b.dataset.filtre)));
+    /* Les boutons des écrans vides changent de filtre ; le focus suit vers le filtre choisi. */
+    zone.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-aller]");
+      if (!b) return;
+      const filtre = b.dataset.aller;
+      choisir(filtre);
+      $(`[data-filtre="${filtre}"]`).focus();
+    });
+    montrer();
+    /* Une réponse arrive pendant que la liste est affichée : la liste et le compteur se mettent à jour sur place. */
+    surExemple = () => {
+      par = ranger();
+      FILTRES_MESSAGES.forEach(([id, nom]) => { $(`[data-filtre="${id}"]`).innerHTML = libelle(id, nom); });
+      montrer();
+    };
   }
 
   async function vueConversation(moi, cle) {
@@ -1063,6 +1313,8 @@
       }
     }
     if (!voiture) { vueIntrouvable("Cette conversation n'existe pas sur cet appareil."); return; }
+    /* Ouvrir une conversation la marque comme lue. */
+    if (c && c.messages.length && nonLue(c)) { c.luLe = new Date().toISOString(); S.ecrire(); }
 
     const lien = r
       ? `<a class="bandeau" href="#/location/${esc(r.id)}">${badgeStatut(r.statut)}<span>${esc(quand(r.debut))} → ${esc(quand(r.fin))}</span>${ic("next")}</a>`
@@ -1079,7 +1331,8 @@
         <div id="avert"></div>
         <button class="k-btn block">Envoyer le message</button>
       </form>
-      <p class="k-notice">${ic("info")}<span>La messagerie n'est pas encore reliée aux propriétaires : tes messages restent sur cet appareil et personne ne les reçoit.</span></p>
+      <div id="rangement"></div>
+      <p class="k-notice">${ic("info")}<span>La messagerie n'est pas encore reliée aux propriétaires : tes messages restent sur cet appareil et personne ne les reçoit. Pour montrer une conversation, la maquette écrit elle-même une réponse d'exemple quelques secondes après ton message.</span></p>
     </section>`, true);
 
     const champ = $("#msg");
@@ -1090,6 +1343,39 @@
     const montrer = (pb) => { $("#e-msg").innerHTML = pb ? erreur(pb) : ""; $("#c-msg").classList.toggle("err", !!pb); champ.setAttribute("aria-invalid", !!pb); };
     champ.addEventListener("input", () => { etat.brouillonsMessages[cle] = champ.value; sauver(); avertir(); montrer(""); });
     avertir();
+    /* Une réponse qui arrive pendant qu'on regarde la conversation s'ajoute au fil et compte comme lue.
+       Le champ de saisie n'est pas touché. */
+    surExemple = () => {
+      const conv = conversation(cle);
+      if (!conv) return;
+      if (nonLue(conv)) { conv.luLe = new Date().toISOString(); S.ecrire(); }
+      $("#fil").innerHTML = fil(conv.messages);
+    };
+
+    /* Archiver range la conversation hors de la liste principale, sans rien effacer.
+       Le bouton n'existe qu'une fois le premier message envoyé. */
+    const rangement = (pb) => {
+      const conv = conversation(cle);
+      $("#rangement").innerHTML = conv && conv.messages.length
+        ? `<button type="button" class="k-btn quiet" id="archiver">${ic("archive")}${conv.archivee ? "Désarchiver la conversation" : "Archiver la conversation"}</button>${pb ? erreur(pb) : ""}` : "";
+    };
+    rangement();
+    $("#rangement").addEventListener("click", (e) => {
+      if (!e.target.closest("#archiver")) return;
+      const conv = conversation(cle);
+      if (!conv) return;
+      conv.archivee = !conv.archivee;
+      if (!S.ecrire()) {
+        conv.archivee = !conv.archivee;
+        rangement("Le changement n'a pas pu être enregistré sur cet appareil. Libère de l'espace, puis réessaie.");
+        $("#archiver").focus();
+        return;
+      }
+      if (conv.archivee) { toast("Conversation archivée"); location.hash = "#/messages"; return; }
+      toast("Conversation désarchivée");
+      rangement();
+      $("#archiver").focus();
+    });
 
     $("#f-msg").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1099,9 +1385,12 @@
       const nouvelle = !conv;
       if (nouvelle) { conv = { cle, voiture, reservationId: r ? r.id : null, messages: [] }; etat.conversations.push(conv); }
       conv.messages.push({ de: "moi", texte, date: new Date().toISOString() });
+      const dejaPrevu = conv.exempleLe;
+      if (!dejaPrevu) conv.exempleLe = new Date(Date.now() + DELAI_EXEMPLE).toISOString();
       delete etat.brouillonsMessages[cle];
       if (!S.ecrire()) {
         conv.messages.pop();
+        if (!dejaPrevu) delete conv.exempleLe;
         if (nouvelle) etat.conversations.pop();
         etat.brouillonsMessages[cle] = champ.value;
         montrer("Le message n'a pas pu être enregistré sur cet appareil. Libère de l'espace, puis réessaie.");
@@ -1111,6 +1400,8 @@
       champ.value = "";
       avertir();
       $("#fil").innerHTML = fil(conv.messages);
+      rangement();
+      programmerExemples();
       champ.focus();
     });
   }
@@ -1124,6 +1415,10 @@
   const PRIX_JOUR_MIN = 2000, PRIX_JOUR_MAX = 50000;
   const CAUTIONS = { citadine: 30000, compacte: 30000, familiale: 40000, utilitaire: 50000 };
   const UN_JOUR = [new Date(0).toISOString(), new Date(24 * HEURE).toISOString()];
+  /* Les kilomètres que le propriétaire inclut par jour de location. */
+  const KM_JOUR = [["100", "100 km par jour"], ["150", "150 km par jour"], ["200", "200 km par jour"], ["300", "300 km par jour"], ["illimite", "Kilomètres illimités"]];
+  /* Une annonce créée avant ce choix garde les 100 km par jour qui valaient alors pour toutes les voitures. */
+  etat.voitures.forEach((a) => { if (a.kmJour === undefined) a.kmJour = a.mode ? "100" : ""; });
 
   function annonce(id) { return etat.voitures.find((a) => a.id === id); }
   function entier(v, min, max) {
@@ -1145,7 +1440,7 @@
       if (!a.modele || a.modele.trim().length < 2) e.modele = "Écris la marque et le modèle, par exemple « Fiat 500 ».";
       if (Number.isNaN(entier(a.annee, 1990, max))) e.annee = "Écris l'année de la voiture, entre 1990 et " + max + ".";
       if (Number.isNaN(entier(a.km, 0, 999999))) e.km = "Écris le kilométrage affiché au compteur, en chiffres.";
-      if (!TYPES.some(([id]) => id !== "tous" && id === a.type)) e.type = "Choisis le type de voiture.";
+      if (!TYPES.some(([id]) => id === a.type)) e.type = "Choisis le type de voiture.";
       if (!["manuelle", "automatique"].includes(a.boite)) e.boite = "Choisis la boîte de vitesses.";
       if (!ENERGIES.includes(a.energie)) e.energie = "Choisis l'énergie.";
       if (Number.isNaN(entier(a.places, 2, 9))) e.places = "Choisis le nombre de places.";
@@ -1160,6 +1455,7 @@
       if (Number.isNaN(c) || c < PRIX_JOUR_MIN || c > PRIX_JOUR_MAX) e.prix = "Écris un prix par jour entre " + chf(PRIX_JOUR_MIN) + " et " + chf(PRIX_JOUR_MAX) + ".";
       if (!["immediate", "demande"].includes(a.mode)) e.mode = "Choisis comment tu acceptes les réservations.";
       if (a.mode === "demande" && Number.isNaN(entier(a.delai, 1, 48))) e.delai = "Choisis ton délai de réponse.";
+      if (!KM_JOUR.some(([id]) => id === String(a.kmJour))) e.kmJour = "Choisis les kilomètres inclus par jour.";
       if (Number.isNaN(entier(a.ageMin, 18, 30))) e.ageMin = "Choisis l'âge minimum du conducteur.";
     }
     return e;
@@ -1177,6 +1473,7 @@
       ville: ville.id, quartier: a.quartier.trim(), lat: ville.lat, lon: ville.lon, prixJour: centimes(a.prix), caution: CAUTIONS[a.type] || CAUTIONS.citadine,
       places: entier(a.places, 0, 99), boite: a.boite, energie: a.energie, mode: a.mode, delaiReponseH: a.mode === "demande" ? entier(a.delai, 0, 99) : 0,
       proprietaire: "particulier", cles: a.cles, ageMin: entier(a.ageMin, 0, 99), animaux: !!a.animaux, etranger: !!a.etranger,
+      kmParJour: a.kmJour === "illimite" ? "illimite" : entier(a.kmJour, 1, 9999), note: null, locations: 0,
     };
   }
   function toutesVoitures(d) {
@@ -1189,7 +1486,7 @@
     if (!a) {
       a = { id: "m" + Date.now().toString(36), statut: "brouillon", creeLe: new Date().toISOString(),
         modele: "", annee: "", km: "", type: "", boite: "", energie: "", places: "", photos: {},
-        ville: "", villeNom: "", quartier: "", instructions: "", cles: "", prix: "", mode: "", delai: "", ageMin: "", animaux: false, etranger: false };
+        ville: "", villeNom: "", quartier: "", instructions: "", cles: "", prix: "", mode: "", delai: "", kmJour: "", ageMin: "", animaux: false, etranger: false };
       etat.voitures.push(a);
       if (!S.ecrire()) { etat.voitures.pop(); toast("Cet appareil refuse l'enregistrement. Libère de l'espace, puis réessaie."); return; }
     }
@@ -1335,7 +1632,7 @@
         <form id="f" novalidate>
           ${champ("modele", "Marque et modèle", saisie("modele", a.modele, 40))}
           <div class="duo">${champ("annee", "Année", saisie("annee", a.annee, 4, "numeric"))}${champ("km", "Kilométrage", saisie("km", a.km, 7, "numeric"))}</div>
-          ${champ("type", "Type de voiture", liste("type", TYPES.slice(1), a.type))}
+          ${champ("type", "Type de voiture", liste("type", TYPES, a.type))}
           <div class="duo">${champ("boite", "Boîte de vitesses", liste("boite", [["manuelle", "Manuelle"], ["automatique", "Automatique"]], a.boite))}${champ("energie", "Énergie", liste("energie", ENERGIES.map((x) => [x, x]), a.energie))}</div>
           ${champ("places", "Nombre de places", liste("places", [2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, n + " places"]), a.places))}
           <button class="k-btn block">Continuer vers les photos</button>
@@ -1446,6 +1743,7 @@
           ${radios("mode", "Réservations", [["immediate", "Réservation immédiate", "Le locataire réserve sans attendre ta réponse."], ["demande", "Sur demande", "Tu acceptes ou refuses chaque demande."]], a.mode)}
           <div id="zone-delai"${a.mode === "demande" ? "" : " hidden"}>${champ("delai", "Ton délai de réponse", liste("delai", [[2, "2 heures"], [4, "4 heures"], [8, "8 heures"], [24, "24 heures"]], a.delai), "Sans réponse dans ce délai, la demande s'annule seule, sans frais pour le locataire.")}</div>
           <h2 class="t-3">Les règles</h2>
+          ${champ("kmJour", "Kilomètres inclus par jour", liste("kmJour", KM_JOUR, a.kmJour), `C'est la distance que tu laisses parcourir. Au-delà, le locataire paie ${chf(P.BAREME.prixKmSupplementaire)} par kilomètre en plus.`)}
           ${champ("ageMin", "Âge minimum du conducteur", liste("ageMin", [20, 21, 23, 25].map((n) => [n, n + " ans"]), a.ageMin))}
           ${coche("animaux", "Animaux acceptés", a.animaux)}
           ${coche("etranger", "Sortie à l'étranger autorisée", a.etranger)}
@@ -1458,8 +1756,8 @@
           ? `<span>Tu reçois <b>${chf(c)}</b> par jour loué. Le locataire paie ${chf(P.calculer({ prixJour: c, caution: 0 }, UN_JOUR[0], UN_JOUR[1]).total)} pour un jour : l'assurance et les frais de service s'ajoutent à ton prix.</span>`
           : `<span>Écris ton prix pour voir ce que tu reçois et ce que paie le locataire.</span>`);
       };
-      formulaire(["prix", "mode", "delai", "ageMin"], () => {
-        a.prix = $("#prix").value; a.mode = choisi("mode"); a.delai = $("#delai").value; a.ageMin = $("#ageMin").value;
+      formulaire(["prix", "mode", "delai", "kmJour", "ageMin"], () => {
+        a.prix = $("#prix").value; a.mode = choisi("mode"); a.delai = $("#delai").value; a.kmJour = $("#kmJour").value; a.ageMin = $("#ageMin").value;
         a.animaux = $("#animaux").checked; a.etranger = $("#etranger").checked;
         $("#zone-delai").hidden = a.mode !== "demande";
         gain();
@@ -1474,13 +1772,13 @@
     afficher(`<section class="page etroit">${tete}
       <h1 class="t-1" id="titre" tabindex="-1">Vérifie ton annonce</h1>
       <p>Voici ce que verront les locataires dans la recherche.</p>
-      <div class="k-car grand">${visuel(v, "pic", "carte")}
-        <span class="bas"><span class="mid"><b class="nom">${esc(v.modele)} <span class="an">${v.annee}</span></b><span class="ou">${esc(v.quartier)}, ${esc(a.villeNom)}</span>${badgeMode(v, true)}</span>
-        <span class="price"><b>${chf(P.calculer(v, UN_JOUR[0], UN_JOUR[1]).total)}</b><small>pour un jour</small></span></span></div>
+      <div class="k-car grand">${corpsCarte(v, esc(v.quartier) + ", " + esc(a.villeNom), P.calculer(v, UN_JOUR[0], UN_JOUR[1]), "pour un jour")}</div>
       <ul class="galerie">${[1, 2].map((k) => `<li><img class="photo" data-photo="voiture|${esc(a.id)}|${k}" data-absente="retirer" alt="${esc(PHOTOS_ANNONCE[k])}" width="600" height="400"><b>${esc(PHOTOS_ANNONCE[k])}</b></li>`).join("")}</ul>
       <ul class="points">
         <li>${ic("check")}<span>${v.places} places · boîte ${esc(v.boite)} · ${esc(v.energie)} · ${fmtKm(entier(a.km, 0, 999999))}</span></li>
         <li>${ic("key")}<span><b>${esc(CLES[v.cles])}</b></span></li>
+        <li>${ic(v.mode === "immediate" ? "bolt" : "clock")}<span>${v.mode === "immediate" ? "Réservation immédiate : le locataire réserve sans attendre ta réponse." : `Sur demande : tu réponds sous ${v.delaiReponseH} h.`}</span></li>
+        <li>${ic("road")}<span>${v.kmParJour === "illimite" ? "Kilomètres illimités." : `${v.kmParJour} km inclus par jour de location.`}</span></li>
         <li>${ic("card")}<span>Tu reçois <b>${chf(v.prixJour)}</b> par jour loué.</span></li>
         <li>${ic("lock")}<span>Caution de ${chf(v.caution)} demandée au locataire pour la durée de la location.</span></li>
         <li>${ic("user")}<span>Âge minimum : ${v.ageMin} ans. ${v.animaux ? "Animaux acceptés." : "Animaux non acceptés."} ${v.etranger ? "Sortie à l'étranger autorisée." : "La voiture reste en Suisse."}</span></li>
@@ -1505,8 +1803,8 @@
   /* ================= COMMENT ÇA MARCHE, AIDE, CRÉDITS ================= */
   function vueComment() {
     const etapes = [
-      ["Tu choisis", "Les voitures les plus proches s'affichent tout de suite, chacune avec son prix total pour tes dates."],
-      ["Tu paies", "Réservation immédiate ou demande au propriétaire : c'est écrit sur chaque voiture. Rien n'est débité avant la confirmation."],
+      ["Tu choisis", "Les voitures les plus proches s'affichent tout de suite, chacune avec son prix total pour tes dates, sa note et les kilomètres inclus."],
+      ["Tu paies", "Réservation immédiate ou demande au propriétaire : c'est écrit sur la fiche de la voiture. Rien n'est débité avant la confirmation."],
       ["Tu pars", "Huit photos guidées au départ et au retour. Elles sont datées et tu peux les revoir quand tu veux."],
     ];
     const engagements = [
@@ -1553,7 +1851,10 @@
     if (moi !== jeton) return;
     const lien = (url, texte) => (/^https:\/\//.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(texte)}</a>` : esc(texte));
     afficher(`<section class="page etroit">
-      <h1 class="t-1" id="titre" tabindex="-1">Crédits photos</h1>
+      <h1 class="t-1" id="titre" tabindex="-1">Crédits</h1>
+      <h2 class="t-3">Lieux</h2>
+      <p>La liste des localités et des codes postaux de Suisse vient de ${lien("https://www.geonames.org/", "GeoNames")}, sous licence ${lien("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}. Elle a été regroupée par localité.</p>
+      <h2 class="t-3">Photos</h2>
       <p>Les photos des voitures viennent de Wikimedia Commons. Elles ont été recadrées.</p>
       <dl class="fiche-liste">${credits.map((c) => `<div><dt>${esc(c.modele)}</dt><dd>${esc(c.auteur)} · ${lien(c.licenceUrl, c.licence)}<br>${lien(c.source, "Voir la photo d'origine")}</dd></div>`).join("")}</dl>
     </section>`);
@@ -1578,6 +1879,8 @@
     const moi = ++jeton;
     const c = chemin();
     mettreAJourStatuts();
+    surExemple = null;
+    livrerExemples();
     const onglet = ONGLETS[(c[0] === "connexion" ? c[1] : c[0]) || ""];
     $$("[data-onglet]").forEach((a) => { if (a.dataset.onglet === onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     const d = document.getElementById("dialogue");
@@ -1630,6 +1933,7 @@
   pastille();
   reseau();
   rendre();
+  programmerExemples();
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* l'app marche aussi sans */ });

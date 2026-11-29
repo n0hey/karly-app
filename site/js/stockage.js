@@ -12,7 +12,7 @@
 
   function vide() {
     return { recherche: {}, compte: null, saisieCompte: null, paiement: null, reservations: [], brouillon: null,
-      conversations: [], brouillonsMessages: {}, voitures: [] };
+      conversations: [], brouillonsMessages: {}, filtreMessages: "tous", voitures: [] };
   }
 
   function lire() {

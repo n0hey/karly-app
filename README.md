@@ -11,7 +11,7 @@ Réserver une voiture doit être aussi simple que commander un trajet : on chois
 
 ## Fonctionnalités prévues
 
-- **Recherche** de voitures disponibles par lieu, dates et type de véhicule
+- **Recherche** de voitures disponibles par lieu, rayon et dates, avec filtres par boîte de vitesses et par distance incluse
 - **Réservation** en quelques étapes, avec prix total affiché d'avance
 - **Paiement** intégré et sécurisé
 - **Permis et pièces** vérifiés une fois pour toutes dans le profil

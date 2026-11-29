@@ -41,25 +41,27 @@ Tous les écrans ont leurs quatre états : chargement, vide, erreur, hors ligne.
 - **Juste en dessous, les voitures les plus proches**, sans rien avoir à saisir. On a tout de suite des propositions sous les yeux.
 - Chaque carte de voiture montre :
   - la photo, le modèle et l'année ;
-  - la distance et la note ;
-  - le **prix total** pour les dates affichées ;
-  - un badge « Réservation immédiate » ou « Sur demande ».
-- Si l'utilisateur refuse la localisation : on lui demande sa ville, et on ne le bloque pas.
+  - la distance, la note et le nombre de locations de la voiture ;
+  - la boîte de vitesses et la distance incluse pour les dates affichées ;
+  - la photo de profil et le prénom du propriétaire ;
+  - le **prix total** pour les dates affichées.
+- La carte ne dit plus si la réservation est immédiate ou sur demande : c'est la fiche qui le dit.
+- Si l'utilisateur refuse la localisation : il écrit un lieu, et on ne le bloque pas.
 - Une location en cours ou à venir apparaît en tête, sous forme de bandeau qui mène à l'onglet Locations.
 - Pastille du profil en haut à droite.
 
-**R2. Recherche.** Lieu avec suggestions, dates et heures par pas de 30 minutes, durée affichée.
+**R2. Recherche.** Lieu écrit librement (localité ou code postal) avec suggestions, ou « Autour de moi ». Rayon au choix : 5, 10, 25, 50, 100 ou 200 km. Dates et heures par pas de 30 minutes, durée affichée.
 
 **R3. Résultats**
 - Liste par défaut, avec un bouton « Voir sur la carte » (comme GoMore).
-- Filtres rapides en pastilles :
-  - réservation immédiate ;
-  - type de voiture ;
-  - boîte automatique ;
-  - tri par prix ou par distance.
+- Filtres rapides :
+  - boîte automatique ou boîte manuelle ;
+  - distance incluse dans la location : au moins 100, 250, 500 ou 1'000 km, ou illimitée. C'est la distance que le propriétaire laisse parcourir.
+- Tri : les plus proches, les moins chères, les plus chères, les mieux notées.
+- Le type de voiture et la réservation immédiate ne sont plus des filtres.
 - Le bouton « Filtres » ouvre les autres critères : places, énergie, pneus neige et chaînes, vignette, attelage, siège enfant, animaux, sortie à l'étranger.
 - Les filtres survivent au retour en arrière et à la mise en veille.
-- **Aucun résultat** : on propose d'élargir la zone ou de décaler les dates.
+- **Aucun résultat** : « Aucune voiture à moins de X km », X étant le rayon choisi. On dit à quelle distance est la voiture la plus proche et on propose le rayon qui l'atteint.
 
 **R4. Fiche voiture**, dans cet ordre :
 1. Les photos.
@@ -157,12 +159,17 @@ Quatre étapes au plus, avec la progression affichée. Les étapes déjà faites
 
 ### 2.4 Messages
 
-**M1. Liste des conversations.** Chacune montre la voiture, les dates et le dernier message. Elles sont triées par location active d'abord. Sans compte : une phrase et le bouton « Se connecter », y compris quand on veut écrire à un propriétaire depuis la fiche d'une voiture. Liste vide : le bouton « Trouver une voiture ».
+**M1. Liste des conversations.** Chacune montre la voiture, les dates et le dernier message. Elles sont triées par location active d'abord.
+- Trois filtres : **Tous** (sans les archivées), **Non lus**, **Archivés**. Le filtre choisi est gardé d'une visite à l'autre.
+- Une conversation est non lue tant qu'on ne l'a pas ouverte après la dernière réponse de l'autre personne.
+- Quand il n'y a rien à lire, deux voitures animées se répondent par bulles.
+- Sans compte : une phrase et le bouton « Se connecter », y compris quand on veut écrire à un propriétaire depuis la fiche d'une voiture. Liste vide : le bouton « Trouver une voiture ».
 
 **M2. Conversation**
 - En haut, un lien vers la location.
 - Le téléphone du propriétaire n'est visible qu'après la confirmation.
 - Un message qui propose de payer hors de Karly déclenche un avertissement : ce paiement n'est pas protégé.
+- « Archiver la conversation » la range dans le filtre Archivés, sans rien effacer. On la ressort avec « Désarchiver la conversation ».
 
 Une conversation s'ouvre aussi depuis la fiche voiture (« Poser une question ») et depuis la carte de la location.
 
@@ -313,7 +320,7 @@ L'ouverture de la voiture par le téléphone, si elle est retenue, vient après 
 
 - Favoris.
 - Prix dynamique : seul le prix suggéré est prévu.
-- Badges de propriétaire.
+- Badges de propriétaire, dont « Propriétaire certifié » : un propriétaire chez qui les locations se passent bien à chaque fois.
 - Livraison de la voiture.
 - Co-propriétaires d'une annonce.
 - Mise en avant payante.
