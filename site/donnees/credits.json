@@ -1,0 +1,98 @@
+[
+  {
+    "id": "fiat-500",
+    "modele": "Fiat 500",
+    "auteur": "Charles from Port Chester, New York",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fiat_500_42_kWh_(2021)_(52207506273).jpg"
+  },
+  {
+    "id": "vw-golf",
+    "modele": "VW Golf",
+    "auteur": "Dennis Elzinga",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_1.0_TSI_(40572326002).jpg"
+  },
+  {
+    "id": "renault-clio",
+    "modele": "Renault Clio",
+    "auteur": "Anthony Levrot",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Talloires-Montmin_-_74290_-_2022.08.23_-_Renault_Clio_V_%C2%A9_Anthony_Levrot.jpg"
+  },
+  {
+    "id": "skoda-octavia",
+    "modele": "Škoda Octavia Combi",
+    "auteur": "Alexander Migl",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Skoda_Octavia_IV_Combi_IMG_3479.jpg"
+  },
+  {
+    "id": "renault-trafic",
+    "modele": "Renault Trafic",
+    "auteur": "Aquandur",
+    "licence": "CC0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Renault_Trafic_III.jpg"
+  },
+  {
+    "id": "peugeot-208",
+    "modele": "Peugeot 208",
+    "auteur": "Damian B Oh",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Peugeot_e-208_GT_P21_Paro_Yellow.jpg"
+  },
+  {
+    "id": "toyota-yaris",
+    "modele": "Toyota Yaris",
+    "auteur": "Charles from Port Chester, New York",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Toyota_Yaris_Hybrid_(2023)_(53130543899).jpg"
+  },
+  {
+    "id": "vw-touran",
+    "modele": "VW Touran",
+    "auteur": "Tokumeigakarinoaoshima",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Volkswagen_GOLF_TOURAN_TSI_Highline_(3BA-1TDPC)_front.jpg"
+  },
+  {
+    "id": "seat-leon",
+    "modele": "Seat Leon",
+    "auteur": "Calreyn88",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2022_Seat_Leon_SE_TSi_Evo.jpg"
+  },
+  {
+    "id": "dacia-sandero",
+    "modele": "Dacia Sandero",
+    "auteur": "Charles from Port Chester, New York",
+    "licence": "CC BY 2.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Dacia_Sandero_TCe_65_(2021)_(53053543879).jpg"
+  },
+  {
+    "id": "vw-caddy",
+    "modele": "VW Caddy Cargo",
+    "auteur": "Calreyn88",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Volkswagen_Caddy_Cargo.jpg"
+  },
+  {
+    "id": "subaru-xv",
+    "modele": "Subaru XV",
+    "auteur": "Jiří Sedláček",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Subaru_XV_2018_at_Legendy_2018_in_Prague.jpg"
+  }
+]

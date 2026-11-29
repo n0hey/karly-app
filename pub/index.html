@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karly · publicité de 30 secondes</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../site/img/icone.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Onest:wght@400;500;600;700&display=swap">
+<!-- Couleurs, polices et rayons : les jetons de la maquette, sans copie. -->
+<link rel="stylesheet" href="../site/css/karly.css">
+<style>
+/* Karly · publicité « Aller-retour », 30 secondes.
+   Le film est une composition fixe de 1920 × 1080, mise à l'échelle d'un bloc :
+   les tailles en px ci-dessous sont des cotes de cette composition, pas de l'interface.
+   Les couleurs passent par les jetons de karly.css. */
+:root{
+  /* teintes tirées de la mascotte (assets/logo) */
+  --pub-ciel:#CFEAFF; --pub-corail:#FF8A66; --pub-jaune-ombre:#F2B21F; --pub-pneu:#080C1C;
+}
+body{background:var(--color-sunken);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:var(--space-4)}
+
+.cadre{position:relative;width:min(100%,calc((100dvh - 136px)*16/9));aspect-ratio:16/9;border-radius:var(--radius-card);overflow:hidden;background:var(--color-bg);box-shadow:var(--shadow-card)}
+.cadre:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;background:var(--color-navy)}
+
+/* ---------- le film ---------- */
+.film{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--color-bg);color:var(--color-text);font:500 24px/1.3 var(--font-body);user-select:none;-webkit-user-select:none}
+.plan{position:absolute;inset:0}
+.gros{position:absolute;font:var(--display-weight) 124px/1.08 var(--font-display);letter-spacing:var(--display-track);white-space:nowrap}
+.gros.c{left:0;right:0;text-align:center}
+.ligne{display:block}
+.wm{display:inline-block;overflow:hidden;vertical-align:top;padding:.1em .06em .2em;margin:-.1em -.06em -.2em}
+.w{display:inline-block}
+.hl{position:relative;display:inline-block}
+.hl i{position:absolute;left:-.05em;right:-.05em;bottom:.08em;height:.36em;border-radius:var(--radius-pill);background:var(--color-yellow);transform-origin:0 50%}
+.hl .wm{position:relative}
+
+.masc{position:absolute}
+.masc svg{width:100%;height:auto;overflow:visible;transform-origin:50% 88%}
+.masc svg *{transform-box:fill-box}
+.k-shadow{fill:var(--color-navy);opacity:.1}
+.k-eye,.k-pupil,.k-wheel{transform-origin:center}
+.k-top,.k-car{transform-origin:50% 100%}
+.k-lids,.k-zzz,.k-mouth-o,.k-lines{opacity:0}
+.k-z{font:700 14px var(--font-display);fill:var(--color-navy)}
+
+#s1t{top:118px;font-size:176px;line-height:1.02}
+#s1m{left:720px;top:596px;width:480px}
+
+#pa{left:140px;top:339px}
+#pb{left:1010px;top:280px}
+#a-claim{position:absolute;left:144px;top:792px;display:flex;align-items:center;gap:16px;font:500 38px/1.2 var(--font-body);color:var(--color-text-muted);white-space:nowrap}
+#a-claim svg{width:44px;height:44px;color:var(--color-ok)}
+#legal{position:absolute;left:140px;top:1016px;font:500 22px/1.2 var(--font-body);color:var(--color-text-muted)}
+
+/* téléphone */
+#appareil{position:absolute;inset:0}
+#halo{position:absolute;left:1000px;top:100px;width:880px;height:880px;border-radius:50%;background:var(--color-tint)}
+#tel{position:absolute;left:1210px;top:70px;width:460px;height:940px;border:12px solid var(--color-navy);border-radius:68px;background:var(--color-surface);overflow:hidden;transform-origin:50% 100%}
+#tel::before{content:"";position:absolute;left:50%;top:14px;width:110px;height:26px;margin-left:-55px;border-radius:var(--radius-pill);background:var(--color-navy);z-index:5}
+.ecran{position:absolute;inset:0;padding:64px 22px 22px;background:var(--color-surface)}
+.e-titre{font:var(--display-weight) 32px/1.15 var(--font-display);letter-spacing:var(--display-track)}
+.e-sous{font:500 20px/1.3 var(--font-body);color:var(--color-text-muted);margin-top:6px}
+.champ{display:flex;align-items:center;gap:12px;height:64px;padding:0 22px;border-radius:var(--radius-pill);background:var(--color-sunken);font:600 21px/1 var(--font-body)}
+.champ svg{width:24px;height:24px;flex:none}
+.carte{position:relative;margin-top:14px;padding:12px;border-radius:var(--radius-card);box-shadow:var(--shadow-card);background:var(--color-surface)}
+.carte .vis{height:128px;border-radius:var(--radius-inner);background:var(--color-tint);display:grid;place-items:center}
+.carte .vis svg{width:210px}
+.carte .rang{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;font:600 23px/1.2 var(--font-body)}
+.carte .rang + .rang{margin-top:6px;font:500 17px/1.2 var(--font-body);color:var(--color-text-muted);align-items:center}
+.carte .prix{font-weight:700;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:5px 12px;border-radius:var(--radius-pill);font:600 16px/1.2 var(--font-body)}
+.badge.ok{background:var(--color-ok-bg);color:var(--color-ok)}
+.badge.dem{background:var(--color-warn-bg);color:var(--color-warn)}
+.carte .sel{position:absolute;inset:0;border-radius:var(--radius-card);box-shadow:inset 0 0 0 4px var(--color-navy)}
+
+.lg{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 0;border-bottom:var(--line-w) solid var(--color-line);font:500 20px/1.2 var(--font-body)}
+.lg b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lg.total{border:0;padding-top:22px;font:700 28px/1.1 var(--font-body)}
+.lg.total b{font:var(--display-weight) 36px/1 var(--font-display);letter-spacing:var(--display-track)}
+.note{margin-top:6px;padding:14px 16px;border-radius:var(--radius-inner);background:var(--color-tint);font:500 18px/1.35 var(--font-body);color:var(--color-text-muted)}
+.bouton{position:absolute;left:22px;right:22px;bottom:22px;height:72px;border-radius:var(--radius-pill);background:var(--color-action);color:var(--color-on-action);display:grid;place-items:center;font:600 24px/1 var(--font-body);font-variant-numeric:tabular-nums}
+.centre{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-top:22px}
+.rond-ok{width:168px;height:168px;border-radius:50%;background:var(--color-ok-bg);color:var(--color-ok);display:grid;place-items:center;margin-bottom:28px}
+.rond-ok svg{width:88px;height:88px}
+
+.photo{height:214px;margin-top:20px;border-radius:var(--radius-card);background:var(--color-tint);display:grid;place-items:center}
+.photo svg{width:300px}
+.item{display:flex;justify-content:space-between;align-items:center;height:78px;border-bottom:var(--line-w) solid var(--color-line);font:600 22px/1.2 var(--font-body)}
+.coche{position:relative;width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 var(--line-w) var(--color-line)}
+.coche span{position:absolute;inset:0;border-radius:50%;background:var(--color-ok);color:var(--color-on-navy);display:grid;place-items:center}
+.coche svg{width:24px;height:24px}
+#prixj{margin-top:120px;text-align:center;font:var(--display-weight) 84px/1 var(--font-display);letter-spacing:var(--display-track);font-variant-numeric:tabular-nums}
+.par{text-align:center;margin-top:10px;font:500 22px/1.2 var(--font-body);color:var(--color-text-muted)}
+.glissiere{position:relative;height:14px;margin:70px 22px 0;border-radius:var(--radius-pill);background:var(--color-sunken)}
+.glissiere i{position:absolute;left:0;top:0;bottom:0;border-radius:var(--radius-pill);background:var(--color-navy)}
+.glissiere u{position:absolute;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:var(--color-surface);box-shadow:inset 0 0 0 5px var(--color-navy)}
+.enligne{display:flex;align-items:center;gap:12px}
+.enligne::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--color-ok)}
+.semaine{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:18px}
+.jour{position:relative;height:68px;border-radius:var(--radius-inner);background:var(--color-sunken);display:grid;place-items:center;font:600 19px/1 var(--font-body)}
+.jour i{position:absolute;inset:0;border-radius:var(--radius-inner);background:var(--color-yellow)}
+.jour span{position:relative}
+.notif{display:flex;align-items:center;gap:14px;margin-top:14px;padding:16px;border-radius:var(--radius-card);box-shadow:var(--shadow-card);font:600 22px/1.2 var(--font-body)}
+.notif small{display:block;margin-top:3px;font:500 18px/1.2 var(--font-body);color:var(--color-text-muted)}
+.notif .pt{flex:none;width:52px;height:52px;border-radius:50%;background:var(--color-ok-bg);color:var(--color-ok);display:grid;place-items:center}
+.notif .pt svg{width:28px;height:28px}
+
+#doigt,#onde{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%}
+#doigt{background:color-mix(in srgb,var(--color-navy) 24%,transparent);border:3px solid var(--color-surface);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-navy) 40%,transparent)}
+#onde{border:4px solid var(--color-navy)}
+
+/* route */
+#decor{position:absolute;left:0;top:565px;width:1920px;height:398px;overflow:hidden}
+#decor-in{position:absolute;inset:0}
+.colline{position:absolute;border-radius:50%;background:var(--color-tint)}
+.colline.pres{background:color-mix(in srgb,var(--pub-ciel) 62%,var(--color-bg))}
+.arbre{position:absolute;bottom:0;width:8px;height:74px;border-radius:var(--radius-pill);background:color-mix(in srgb,var(--color-navy) 22%,var(--color-bg))}
+.arbre::before{content:"";position:absolute;left:-36px;top:-52px;width:80px;height:80px;border-radius:50%;background:var(--pub-ciel)}
+.nuage{position:absolute;height:60px;border-radius:var(--radius-pill);background:var(--color-tint)}
+.nuage::before{content:"";position:absolute;left:22%;top:-34px;width:42%;height:76px;border-radius:50%;background:inherit}
+#horizon{position:absolute;left:0;top:963px;width:1920px;height:4px;background:color-mix(in srgb,var(--color-navy) 14%,var(--color-bg));transform-origin:0 50%}
+#tirets{position:absolute;left:0;top:1014px;width:1920px;height:10px;border-radius:var(--radius-pill);background-image:repeating-linear-gradient(90deg,color-mix(in srgb,var(--color-navy) 14%,var(--color-bg)) 0 90px,transparent 90px 240px)}
+#s4m{left:0;top:721px;width:420px}
+
+#s5m{left:190px;top:300px;width:580px}
+#s5t1,#s5t2{left:880px;top:406px}
+.piece{position:absolute;left:-48px;top:-48px;width:96px;height:96px;border-radius:50%;background:var(--color-yellow);box-shadow:inset 0 0 0 7px var(--pub-jaune-ombre);display:grid;place-items:center;font:700 23px/1 var(--font-body);color:var(--color-navy);letter-spacing:.01em}
+#s9t{top:392px;font-size:136px}
+#s10m{left:770px;top:236px;width:380px}
+#s10w{position:absolute;left:745px;top:520px;width:430px;color:var(--color-navy)}
+#s10s{position:absolute;left:0;right:0;top:806px;text-align:center;font:500 44px/1.2 var(--font-body);color:var(--color-text-muted)}
+.rideau{position:absolute;inset:0}
+#r1{background:var(--color-yellow)}
+#r2{background:var(--logo-bg)}
+
+/* ---------- autour du film ---------- */
+.depart{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);background:color-mix(in srgb,var(--color-bg) 82%,transparent)}
+.depart p{font-size:var(--text-s);color:var(--color-text-muted)}
+.btn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap);padding:0 var(--space-5);border:0;border-radius:var(--radius-pill);background:var(--color-surface);box-shadow:var(--shadow-card);font:600 var(--text-s)/1 var(--font-body);cursor:pointer;white-space:nowrap}
+.btn svg{width:18px;height:18px}
+.btn.principal{min-height:var(--btn-h);padding:0 var(--space-6);background:var(--color-action);color:var(--color-on-action);box-shadow:none;font-size:var(--text-m)}
+.btn.principal:hover{background:var(--color-action-hover)}
+.commandes{display:flex;align-items:center;gap:var(--space-3);width:min(100%,calc((100dvh - 136px)*16/9));flex-wrap:wrap}
+.commandes input[type=range]{flex:1;min-width:120px;height:var(--tap);accent-color:var(--color-navy)}
+.temps{font:500 var(--text-s)/1 var(--font-body);color:var(--color-text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.info{width:min(100%,calc((100dvh - 136px)*16/9));font-size:var(--text-xs);color:var(--color-text-muted);min-height:1.5em}
+</style>
+</head>
+<body>
+
+<div class="cadre" id="cadre">
+<div class="film" id="film" aria-hidden="true">
+
+  <!-- 1 · accroche -->
+  <section class="plan" id="s1">
+    <div class="gros c" id="s1t"><span class="ligne">Besoin d'une</span><span class="ligne">voiture ?</span></div>
+    <div class="masc" id="s1m" data-m="face"></div>
+  </section>
+
+  <!-- route de « On part. » -->
+  <section class="plan" id="route">
+    <div class="nuage" data-x="1240" data-v=".05" style="top:150px;width:230px"></div>
+    <div class="nuage" data-x="1620" data-v=".08" style="top:300px;width:170px"></div>
+    <div id="decor"><div id="decor-in">
+      <div class="colline" data-x="300" data-v=".18" style="width:900px;height:420px;bottom:-230px"></div>
+      <div class="colline" data-x="1500" data-v=".18" style="width:700px;height:330px;bottom:-190px"></div>
+      <div class="colline pres" data-x="900" data-v=".34" style="width:620px;height:260px;bottom:-150px"></div>
+      <div class="colline pres" data-x="2200" data-v=".34" style="width:520px;height:220px;bottom:-130px"></div>
+      <div class="arbre" data-x="620" data-v=".6"></div>
+      <div class="arbre" data-x="1380" data-v=".6"></div>
+      <div class="arbre" data-x="1540" data-v=".6" style="height:56px"></div>
+      <div class="arbre" data-x="2300" data-v=".6"></div>
+    </div></div>
+    <div id="horizon"></div>
+    <div id="tirets"></div>
+    <div class="masc" id="s4m" data-m="profil"></div>
+  </section>
+
+  <!-- 2 à 4 · louer -->
+  <section class="plan" id="louer">
+    <div class="gros" id="pa">
+      <span class="ligne" id="a1">On choisit.</span>
+      <span class="ligne" id="a2">On paie.</span>
+      <span class="ligne" id="a3">On part.</span>
+    </div>
+    <div id="a-claim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>Le prix affiché est le prix payé.</div>
+  </section>
+
+  <!-- 5 · la voiture qui dort -->
+  <section class="plan" id="s5">
+    <div class="masc" id="s5m" data-m="face"></div>
+    <div class="gros" id="s5t1"><span class="ligne">Une voiture</span><span class="ligne">qui dort ?</span></div>
+    <div class="gros" id="s5t2"><span class="ligne">Elle peut</span><span class="ligne"><span class="hl"><i></i>gagner sa vie.</span></span></div>
+  </section>
+
+  <!-- 6 à 8 · mettre en location -->
+  <section class="plan" id="preter">
+    <div class="gros" id="pb">
+      <span class="ligne" id="b1">On l'inscrit.</span>
+      <span class="ligne" id="b2">On fixe le prix.</span>
+      <span class="ligne" id="b3">Elle rapporte.</span>
+    </div>
+  </section>
+
+  <!-- le téléphone, commun aux deux parties -->
+  <section class="plan" id="appareil">
+    <div id="halo"></div>
+    <div id="tel">
+      <div class="ecran" id="e-a1">
+        <div class="champ" id="champ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>Lausanne · ce week-end</div>
+        <div class="carte" id="c1"><div class="vis" data-auto="citadine"></div><div class="rang"><span>Citadine</span><span class="prix">CHF 62.00</span></div><div class="rang"><span class="badge ok">Réservation instantanée</span><span>par jour</span></div><div class="sel"></div></div>
+        <div class="carte" id="c2"><div class="vis" data-auto="break"></div><div class="rang"><span>Break</span><span class="prix">CHF 78.00</span></div><div class="rang"><span class="badge dem">Sur demande</span><span>par jour</span></div></div>
+        <div class="carte" id="c3"><div class="vis" data-auto="utilitaire"></div><div class="rang"><span>Utilitaire</span><span class="prix">CHF 95.00</span></div><div class="rang"><span class="badge ok">Réservation instantanée</span><span>par jour</span></div></div>
+      </div>
+      <div class="ecran" id="e-a2">
+        <div class="e-titre">Citadine, 2 jours</div>
+        <div class="e-sous">Du samedi 9:00 au dimanche 18:00</div>
+        <div style="margin-top:14px">
+          <div class="lg"><span>2 jours à CHF 62.00</span><b>CHF 124.00</b></div>
+          <div class="lg"><span>Assurance, 200 km inclus</span><b>CHF 28.00</b></div>
+          <div class="lg"><span>Frais de service</span><b>CHF 16.00</b></div>
+          <div class="lg total"><span>Total</span><b id="total">CHF 168.00</b></div>
+          <div class="note" id="caution">Caution de CHF 500.00 bloquée au départ, rendue automatiquement.</div>
+        </div>
+        <div class="bouton" id="payer">Payer CHF 168.00</div>
+      </div>
+      <div class="ecran centre" id="e-a3">
+        <div class="rond-ok" id="ok-a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <div class="e-titre">Réservation confirmée</div>
+        <div class="e-sous">Départ samedi à 9:00</div>
+      </div>
+
+      <div class="ecran" id="e-b1">
+        <div class="e-titre">Ma voiture</div>
+        <div class="photo" data-auto="citadine"></div>
+        <div style="margin-top:10px">
+          <div class="item"><span>Modèle et année</span><span class="coche"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18 8"/></svg></span></span></div>
+          <div class="item"><span>Photos</span><span class="coche"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18 8"/></svg></span></span></div>
+          <div class="item"><span>Disponibilités</span><span class="coche"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18 8"/></svg></span></span></div>
+        </div>
+      </div>
+      <div class="ecran" id="e-b2">
+        <div class="e-titre">Prix par jour</div>
+        <div id="prixj">CHF 62.00</div>
+        <div class="par">par jour de location</div>
+        <div class="glissiere"><i id="gl-fond"></i><u id="gl-bouton"></u></div>
+        <div class="bouton" id="publier">Publier l'annonce</div>
+      </div>
+      <div class="ecran" id="e-b3">
+        <div class="e-titre enligne">Annonce en ligne</div>
+        <div class="e-sous">Cette semaine</div>
+        <div class="semaine">
+          <div class="jour"><i></i><span>L</span></div><div class="jour"><i></i><span>M</span></div><div class="jour"><i></i><span>M</span></div><div class="jour"><i></i><span>J</span></div><div class="jour"><i></i><span>V</span></div><div class="jour"><i></i><span>S</span></div><div class="jour"><i></i><span>D</span></div>
+        </div>
+        <div class="notif"><span class="pt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Réservée<small>Samedi et dimanche</small></span></div>
+        <div class="notif"><span class="pt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Réservée<small>Mercredi</small></span></div>
+        <div class="notif"><span class="pt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Réservée<small>Vendredi</small></span></div>
+      </div>
+    </div>
+    <div id="onde"></div>
+    <div id="doigt"></div>
+  </section>
+
+  <section class="plan" id="pieces">
+    <div class="piece">CHF</div><div class="piece">CHF</div><div class="piece">CHF</div><div class="piece">CHF</div>
+  </section>
+
+  <div id="legal">Écrans et prix d'exemple.</div>
+
+  <!-- 9 · les deux à la fois -->
+  <section class="plan" id="s9">
+    <div class="gros c" id="s9t"><span class="ligne" id="s9a">Louer une voiture.</span><span class="ligne" id="s9b">Ou louer <span class="hl"><i></i>la sienne.</span></span></div>
+  </section>
+
+  <!-- 10 · signature -->
+  <section class="plan" id="s10">
+    <div class="masc" id="s10m" data-m="profil"></div>
+    <svg id="s10w" viewBox="0 18 206 116" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+      <path pathLength="1" d="M6 28V100"/><path pathLength="1" d="M32 62L6 86"/><path pathLength="1" d="M16 77L34 100"/>
+      <circle pathLength="1" cx="70" cy="81" r="19"/><path pathLength="1" d="M89 62V100"/>
+      <path pathLength="1" d="M109 62V100"/><path pathLength="1" d="M109 82C109 69 117 62 129 62"/>
+      <path pathLength="1" d="M146 28V100"/>
+      <path pathLength="1" d="M165 62L182 100"/><path pathLength="1" d="M199 62L173 124"/>
+    </svg>
+    <div id="s10s">La location de voiture, simplement.</div>
+  </section>
+
+  <div class="rideau" id="r1"></div>
+  <div class="rideau" id="r2"></div>
+</div>
+
+<div class="depart" id="depart">
+  <button type="button" class="btn principal" id="lancer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>Lire la publicité</button>
+  <p>30 secondes, avec le son</p>
+</div>
+</div>
+
+<div class="commandes">
+  <button type="button" class="btn" id="lecture">Lire</button>
+  <input type="range" id="barre" min="0" max="30" step="0.01" value="0" aria-label="Position dans la publicité">
+  <span class="temps" id="temps">0:00 / 0:30</span>
+  <button type="button" class="btn" id="son" aria-pressed="true">Son activé</button>
+  <button type="button" class="btn" id="plein">Plein écran</button>
+</div>
+<p class="info" id="info" role="status"></p>
+
+<p class="sr">Publicité Karly, 30 secondes. Besoin d'une voiture ? On choisit, on paie, on part : le prix affiché est le prix payé. Une voiture qui dort ? Elle peut gagner sa vie : on l'inscrit, on fixe le prix, elle rapporte. Louer une voiture, ou louer la sienne. Karly, la location de voiture, simplement.</p>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================= repères de temps ================= */
+  const DUREE = 30;
+  const BPM = 128, B = 60 / BPM, MESURE = 4 * B;      /* 16 mesures font 30 secondes pile */
+  const m = (mesure, temps) => mesure * MESURE + (temps || 0) * B;
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+
+  /* ================= dessins ================= */
+  const face = () => `<svg viewBox="-4 6 128 106">
+<ellipse class="k-shadow" cx="60" cy="102" rx="38" ry="4"/>
+<g class="k-car"><rect x="26" y="84" width="19" height="17" rx="6" fill="#080C1C"/><rect x="75" y="84" width="19" height="17" rx="6" fill="#080C1C"/>
+<g class="k-top"><rect x="10" y="46" width="15" height="11" rx="5.5" fill="#F2B21F"/><rect x="95" y="46" width="15" height="11" rx="5.5" fill="#F2B21F"/>
+<path d="M32 58L38 33Q40 24 50 24H70Q80 24 82 33L88 58Z" fill="#FFCB3D"/><path d="M40 55L45 36Q46 31 51 31H69Q74 31 75 36L80 55Z" fill="#CFEAFF"/>
+<path d="M51 37L48 48" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><rect x="17" y="50" width="86" height="42" rx="17" fill="#FFCB3D"/>
+<ellipse cx="25.5" cy="80" rx="4.5" ry="3" fill="#FF8A66"/><ellipse cx="94.5" cy="80" rx="4.5" ry="3" fill="#FF8A66"/>
+<g class="k-eye"><circle cx="39" cy="68" r="11" fill="#fff"/><g class="k-pupil"><circle cx="41" cy="69" r="5.6" fill="#1B2440"/><circle cx="43.2" cy="66.6" r="1.9" fill="#fff"/></g></g>
+<g class="k-eye"><circle cx="81" cy="68" r="11" fill="#fff"/><g class="k-pupil"><circle cx="83" cy="69" r="5.6" fill="#1B2440"/><circle cx="85.2" cy="66.6" r="1.9" fill="#fff"/></g></g>
+<g class="k-lids"><circle cx="39" cy="68" r="11" fill="#F2B21F"/><circle cx="81" cy="68" r="11" fill="#F2B21F"/><path d="M31 68Q39 75 47 68M73 68Q81 75 89 68" fill="none" stroke="#1B2440" stroke-width="3.2" stroke-linecap="round"/></g>
+<path class="k-mouth" d="M52 79Q60 87 68 79" fill="none" stroke="#1B2440" stroke-width="3.4" stroke-linecap="round"/><ellipse class="k-mouth-o" cx="60" cy="82" rx="3" ry="3.4" fill="#1B2440"/></g></g>
+<g class="k-zzz"><text class="k-z" x="92" y="32" font-size="10">z</text><text class="k-z" x="99" y="24" font-size="13">z</text><text class="k-z" x="107" y="15" font-size="16">z</text></g></svg>`;
+
+  const roue = (x) => `<g class="k-wheel"><circle cx="${x}" cy="87" r="11" fill="#080C1C"/><circle cx="${x}" cy="87" r="4.6" fill="#F2B21F"/><path d="M${x} 83.2v7.6M${x - 3.8} 87h7.6" stroke="#080C1C" stroke-width="1.6" stroke-linecap="round"/></g>`;
+  const profil = () => `<svg viewBox="-6 26 124 82">
+<ellipse class="k-shadow" cx="61" cy="98" rx="46" ry="4"/>
+<g class="k-lines" fill="none" stroke="#1B2440" stroke-width="3" stroke-linecap="round"><path d="M5 60H-6"/><path d="M3 70H-4"/></g>
+<g class="k-car"><path d="M15 80Q15 60 27 58L34 44Q38 34 49 34H66Q76 34 82 44L90 57Q105 59 107 72V80Q107 87 100 87H22Q15 87 15 80Z" fill="#FFCB3D"/>
+<path d="M40 56L44 46Q46 41 51 41H57V56Z" fill="#CFEAFF"/><path d="M61 56V41H65Q70 41 73 46L79 56Z" fill="#CFEAFF"/>
+<path d="M48 66H55" fill="none" stroke="#F2B21F" stroke-width="3" stroke-linecap="round"/><rect x="15" y="65" width="5" height="9" rx="2.5" fill="#FF5A45"/>
+<ellipse cx="80" cy="74" rx="3.2" ry="2.2" fill="#FF8A66"/><g class="k-eye"><circle cx="91" cy="69" r="7.4" fill="#fff"/><circle cx="92.6" cy="69.4" r="3.7" fill="#1B2440"/><circle cx="93.6" cy="67.8" r="1.3" fill="#fff"/></g>
+<path d="M96 79Q100 81.5 103.5 77" fill="none" stroke="#1B2440" stroke-width="2.6" stroke-linecap="round"/></g>${roue(38)}${roue(85)}</svg>`;
+
+  /* Trois voitures d'exemple, sans visage : seule Karly en a un. */
+  const pneus = (a, b) => [a, b].map((x) => `<circle cx="${x}" cy="50" r="9" fill="var(--pub-pneu)"/><circle cx="${x}" cy="50" r="3.4" fill="var(--color-bg)" opacity=".85"/>`).join("");
+  const AUTOS = {
+    citadine: `<svg viewBox="0 0 120 62"><ellipse cx="60" cy="58.5" rx="46" ry="3" fill="var(--color-navy)" opacity=".1"/><path d="M10 44Q10 31 21 29L30 16Q34 9 44 9H68Q78 9 84 17L92 29Q108 31 110 41V45Q110 50 104 50H16Q10 50 10 44Z" fill="var(--pub-corail)"/><path d="M36 28L41 18Q43 14 48 14H56V28Z" fill="var(--pub-ciel)"/><path d="M60 28V14H67Q72 14 75 18L82 28Z" fill="var(--pub-ciel)"/>${pneus(34, 88)}</svg>`,
+    break: `<svg viewBox="0 0 120 62"><ellipse cx="60" cy="58.5" rx="50" ry="3" fill="var(--color-navy)" opacity=".1"/><path d="M6 44V24Q6 9 20 9H78Q88 9 93 17L100 29Q113 31 114 40V45Q114 50 108 50H12Q6 50 6 44Z" fill="var(--logo-bg)"/><path d="M14 28V19Q14 14 19 14H40V28Z" fill="var(--pub-ciel)"/><path d="M44 28V14H64V28Z" fill="var(--pub-ciel)"/><path d="M68 28V14H76Q81 14 84 18L90 28Z" fill="var(--pub-ciel)"/>${pneus(32, 90)}</svg>`,
+    utilitaire: `<svg viewBox="0 0 120 62"><ellipse cx="60" cy="58.5" rx="50" ry="3" fill="var(--color-navy)" opacity=".1"/><path d="M8 45V14Q8 6 16 6H76Q85 6 89 13L98 28Q111 30 112 40V45Q112 50 106 50H14Q8 50 8 45Z" fill="var(--color-bg)"/><path d="M70 27V12H77Q82 12 84 16L90 27Z" fill="var(--pub-ciel)"/><path d="M16 31H62" stroke="var(--color-navy)" stroke-opacity=".14" stroke-width="2.4" stroke-linecap="round"/>${pneus(32, 90)}</svg>`,
+  };
+  $$("[data-m]").forEach((el) => { el.innerHTML = el.dataset.m === "face" ? face() : profil(); });
+  $$("[data-auto]").forEach((el) => { el.innerHTML = AUTOS[el.dataset.auto]; });
+
+  /* Découpe les titres en mots masqués, pour les faire monter un par un. */
+  function decouper(noeud) {
+    [...noeud.childNodes].forEach((n) => {
+      if (n.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        n.textContent.split(/( )/).forEach((mot) => {
+          if (!mot.trim()) { if (mot === " " && n.textContent.trim()) frag.append(" "); }
+          else {
+            const masque = document.createElement("span"); masque.className = "wm";
+            const w = document.createElement("span"); w.className = "w"; w.textContent = mot.replace(/_/g, " ");
+            masque.append(w); frag.append(masque);
+          }
+        });
+        n.replaceWith(frag);
+      } else if (n.classList && (n.classList.contains("hl") || n.classList.contains("ligne"))) decouper(n);
+    });
+  }
+  /* « voiture ? » et « qui dort ? » : l'espace avant le point d'interrogation ne se coupe pas. */
+  $$(".gros .ligne").forEach((l) => l.childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/ \?/g, "_?"); }));
+  $$(".gros").forEach(decouper);
+
+  /* ================= moteur : tout est fonction du temps ================= */
+  const serre = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const p = (t, a, b) => serre((t - a) / (b - a));
+  const mix = (a, b, k) => a + (b - a) * k;
+  const E = {
+    lin: (x) => x,
+    out: (x) => 1 - Math.pow(1 - x, 3),
+    out5: (x) => 1 - Math.pow(1 - x, 5),
+    in: (x) => x * x * x,
+    io: (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
+    back: (x) => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2),
+    doux: (x) => 1 + 1.9 * Math.pow(x - 1, 3) + 0.9 * Math.pow(x - 1, 2),
+  };
+  const DEFAUT = { x: 0, y: 0, yp: 0, r: 0, s: 1, sx: 1, sy: 1, o: 1 };
+  const pistes = new Map();
+  const plans = [];
+  const fx = [];
+
+  const els = (sel) => (typeof sel === "string" ? $$(sel) : [].concat(sel));
+  /* tw(cible, {prop: [de, à] | à}, début, durée, courbe). « à » seul part de la valeur en cours. */
+  function tw(sel, props, t0, duree, courbe) {
+    els(sel).forEach((el) => {
+      let piste = pistes.get(el);
+      if (!piste) { piste = {}; pistes.set(el, piste); }
+      for (const k in props) {
+        const v = props[k];
+        (piste[k] = piste[k] || []).push({ t0, t1: t0 + duree, a: Array.isArray(v) ? v[0] : undefined, b: Array.isArray(v) ? v[1] : v, e: courbe || E.out });
+      }
+    });
+  }
+  function valeur(liste, t) {
+    let v = liste[0].a;
+    for (const k of liste) {
+      if (t < k.t0) break;
+      v = k.a + (k.b - k.a) * k.e(k.t1 > k.t0 ? serre((t - k.t0) / (k.t1 - k.t0)) : 1);
+    }
+    return v;
+  }
+  function compiler() {
+    pistes.forEach((piste) => {
+      for (const k in piste) {
+        const liste = piste[k].sort((u, v) => u.t0 - v.t0);
+        liste.forEach((cle, i) => { if (cle.a === undefined) cle.a = i ? valeur(liste.slice(0, i), cle.t0) : DEFAUT[k]; });
+      }
+    });
+  }
+  const lire = (el, prop, t) => valeur(pistes.get(el)[prop], t);
+  const plan = (sel, fenetres) => plans.push([$(sel), fenetres]);
+
+  function rendre(t) {
+    for (const [el, fenetres] of plans) {
+      const visible = fenetres.some(([a, b]) => t >= a && t < b);
+      if (el._v !== visible) { el.style.display = visible ? "" : "none"; el._v = visible; }
+    }
+    pistes.forEach((piste, el) => {
+      const v = {};
+      for (const k in piste) v[k] = valeur(piste[k], t);
+      if ("o" in v) el.style.opacity = v.o;
+      if ("x" in v || "y" in v || "yp" in v || "r" in v || "s" in v || "sx" in v || "sy" in v) {
+        const s = v.s === undefined ? 1 : v.s;
+        el.style.transform = `translate(${v.x || 0}px,${v.y || 0}px)` + (v.yp ? ` translateY(${v.yp}%)` : "") + (v.r ? ` rotate(${v.r}deg)` : "") +
+          ` scale(${s * (v.sx === undefined ? 1 : v.sx)},${s * (v.sy === undefined ? 1 : v.sy)})`;
+      }
+    });
+    for (const f of fx) f(t);
+  }
+
+  /* --- gestes réutilisés --- */
+  const mots = (sel) => els(sel).flatMap((el) => [...el.querySelectorAll(".w")]);
+  const monter = (sel, t, pas = 0.08, duree = 0.55) => mots(sel).forEach((w, i) => tw(w, { yp: [115, 0] }, t + i * pas, duree, E.out5));
+  const partir = (sel, t, pas = 0.02, duree = 0.28) => mots(sel).forEach((w, i) => tw(w, { yp: -115 }, t + i * pas, duree, E.in));
+  const arriver = (sel, t, pas = 0, dy = 46, duree = 0.45) => els(sel).forEach((el, i) => tw(el, { y: [dy, 0], o: [0, 1] }, t + i * pas, duree));
+  const eclore = (sel, t, pas = 0) => els(sel).forEach((el, i) => tw(el, { s: [0, 1], o: [0, 1] }, t + i * pas, 0.4, E.back));
+  const cligner = (sel, t) => { tw(sel + " .k-eye", { sy: 0.08 }, t, 0.07, E.io); tw(sel + " .k-eye", { sy: 1 }, t + 0.1, 0.11, E.io); };
+  const regarder = (sel, t, x, y) => tw(sel + " .k-pupil", { x, y }, t, 0.28, E.io);
+  const sursaut = (sel, t, force = 1.08) => { tw(sel, { s: force }, t, 0.07); tw(sel, { s: 1 }, t + 0.07, 0.22, E.back); };
+
+  tw("#onde", { o: [0, 0] }, 0, 0.01);
+  function toucher(x0, y0, x1, y1, tDebut, tTouche) {
+    tw("#doigt", { x: [x0, x1], y: [y0, y1], o: [0, 1] }, tDebut, tTouche - tDebut - 0.06, E.io);
+    tw("#doigt", { s: 0.76 }, tTouche - 0.05, 0.06);
+    tw("#doigt", { s: 1 }, tTouche + 0.04, 0.18, E.back);
+    tw("#onde", { x: [x1, x1], y: [y1, y1], s: [0.5, 2.5], o: [0.55, 0] }, tTouche, 0.5);
+    tw("#doigt", { o: 0 }, tTouche + 0.28, 0.2);
+  }
+  function rideau(T) {
+    tw("#r1", { x: [1930, 0] }, T - 0.36, 0.3, E.io); tw("#r1", { x: -1930 }, T + 0.12, 0.3, E.io);
+    tw("#r2", { x: [1930, 0] }, T - 0.24, 0.24, E.io); tw("#r2", { x: -1930 }, T + 0.02, 0.26, E.io);
+  }
+  tw(".rideau", { x: [1930, 1930] }, 0, 0.01);
+
+  /* ================= le film ================= */
+  const T = {
+    choisir: m(2), payer: m(4), partir: m(6), dormir: m(8), reveil: m(9),
+    inscrire: m(10), prix: m(11), rapporter: m(12), deux: m(13), signature: m(14), logo: m(15),
+  };
+  T.cartes = [m(2, 2), m(2, 2.5), m(2, 3)];
+  T.toucheCarte = m(3, 2);
+  T.lignes = [m(4, 1), m(4, 1.5), m(4, 2)];
+  T.total = m(4, 3);
+  T.touchePayer = m(5, 2);
+  T.klaxon1 = m(6, 3);
+  T.coches = [m(10, 1), m(10, 2), m(10, 3)];
+  T.touchePublier = m(11, 3);
+  T.reservations = [m(12, 1), m(12, 2), m(12, 3)];
+  T.pieces = [m(12, 1), m(12, 1) + 0.13, m(12, 2), m(12, 3)];
+  T.klaxon2 = m(14, 2);
+
+  /* 1 · accroche */
+  plan("#s1", [[0, T.choisir]]);
+  monter("#s1t", 0.12, 0.09);
+  tw("#s1m", { y: [640, 0] }, m(0, 2), 0.6, E.back);
+  regarder("#s1m", m(0, 3.4), 0, -3.6);
+  cligner("#s1m", m(1, 0.6));
+  regarder("#s1m", m(1, 1.2), 3.4, 0.4);
+  cligner("#s1m", m(1, 2.4));
+  partir("#s1t", 3.36, 0.03);
+  tw("#s1m", { y: 640 }, 3.4, 0.33, E.in);
+  const s1haut = $("#s1m .k-top");
+  fx.push((t) => { s1haut.style.transform = `translateY(${Math.sin(t * 3.4) * 0.9}px)`; });
+
+  /* téléphone : à droite pour louer, à gauche pour mettre en location */
+  plan("#appareil", [[T.choisir, T.partir + 0.6], [T.inscrire, T.deux]]);
+  const appareil = $("#appareil");
+  fx.push((t) => { appareil.style.transform = t >= T.dormir ? "translateX(-930px)" : ""; });
+  tw("#halo", { s: [0, 1] }, T.choisir, 0.6, E.doux); tw("#halo", { s: 0 }, T.partir, 0.4, E.in); tw("#halo", { s: [0, 1] }, T.inscrire, 0.6, E.doux);
+  tw("#tel", { y: [1100, 0], r: [7, 0] }, T.choisir + 0.05, 0.75, E.doux);
+  tw("#tel", { y: 1100, r: -6 }, T.partir, 0.5, E.in);
+  tw("#tel", { y: [1100, 0], r: [-7, 0] }, T.inscrire + 0.05, 0.75, E.doux);
+
+  /* 2 · on choisit */
+  plan("#louer", [[T.choisir, T.dormir]]);
+  monter("#a1", T.choisir + 0.02);
+  arriver("#champ", m(2, 1));
+  T.cartes.forEach((t, i) => arriver("#c" + (i + 1), t));
+  toucher(1580, 720, 1470, 350, m(3, 0.9), T.toucheCarte);
+  tw("#c1 .sel", { o: [0, 1] }, T.toucheCarte + 0.04, 0.12);
+  tw("#c1", { s: 1.035 }, T.toucheCarte + 0.04, 0.12); tw("#c1", { s: 1 }, T.toucheCarte + 0.16, 0.3, E.back);
+  tw(["#c2", "#c3"].map($), { o: 0.35 }, T.toucheCarte + 0.1, 0.25);
+
+  /* 3 · on paie */
+  const glisse = T.payer - 0.3;
+  tw("#e-a1", { x: -440 }, glisse, 0.42, E.io); tw("#e-a2", { x: [440, 0] }, glisse, 0.42, E.io);
+  tw("#a1", { o: 0.2 }, T.payer, 0.4);
+  monter("#a2", T.payer);
+  $$("#e-a2 .lg:not(.total)").forEach((el, i) => arriver(el, T.lignes[i], 0, 26, 0.38));
+  arriver("#e-a2 .lg.total", T.total, 0, 26, 0.38);
+  arriver("#caution", T.total + 0.26, 0, 26, 0.38);
+  eclore("#payer", m(5, 0));
+  arriver("#a-claim", T.total, 0, 30, 0.5);
+  toucher(1590, 760, 1450, 944, m(5, 0.9), T.touchePayer);
+  tw("#payer", { s: 0.94 }, T.touchePayer - 0.03, 0.07); tw("#payer", { s: 1 }, T.touchePayer + 0.05, 0.25, E.back);
+  tw("#e-a3", { o: [0, 1] }, T.touchePayer + 0.16, 0.2);
+  tw("#ok-a", { s: [0, 1] }, T.touchePayer + 0.2, 0.45, E.back);
+  arriver("#e-a3 .e-titre, #e-a3 .e-sous", T.touchePayer + 0.32, 0.08, 24, 0.4);
+  const total = $("#total");
+  const chf = (centimes) => "CHF " + Math.floor(centimes / 100) + "." + String(centimes % 100).padStart(2, "0");
+  fx.push((t) => { total.textContent = chf(Math.round(168 * E.out(p(t, T.total, T.total + 0.5))) * 100); });
+
+  /* 4 · on part */
+  plan("#route", [[T.partir, T.dormir]]);
+  tw("#a2", { o: 0.2 }, T.partir, 0.4);
+  monter("#a3", T.partir);
+  tw("#a-claim", { o: 0, y: -20 }, T.partir - 0.1, 0.3, E.in);
+  tw("#pa", { y: -44 }, T.partir, 0.6, E.io);
+  tw("#horizon", { sx: [0, 1] }, T.partir + 0.1, 0.7, E.io);
+  tw("#tirets", { o: [0, 1] }, T.partir + 0.3, 0.4);
+  tw("#decor-in", { y: [330, 0] }, T.partir + 0.15, 0.8, E.doux);
+  tw(".nuage", { o: [0, 1], s: [0.6, 1] }, T.partir + 0.6, 0.5, E.back);
+  tw("#s4m", { x: [-560, 1040] }, T.partir + 0.25, 1.25);
+  tw("#s4m", { x: 1190 }, T.partir + 1.5, 1.5, E.lin);
+  tw("#s4m", { x: 2150 }, 14.25, 0.58, E.in);
+  sursaut("#s4m svg", T.klaxon1); sursaut("#s4m svg", T.klaxon1 + 0.2);
+  cligner("#s4m", T.partir + 2.2);
+  const s4 = { caisse: $("#s4m .k-car"), roues: $$("#s4m .k-wheel"), traits: $("#s4m .k-lines"), tirets: $("#tirets"), mobiles: $$("#route [data-x]") };
+  fx.push((t) => {
+    if (t < T.partir || t >= T.dormir) return;
+    const u = 760 * (t - T.partir);
+    s4.caisse.style.transform = `translateY(${Math.sin(t * 19) * 0.7}px)`;
+    s4.roues.forEach((r) => { r.style.transform = `rotate(${(t * 820) % 360}deg)`; });
+    s4.traits.style.opacity = 0.16 + 0.14 * Math.sin(t * 23);
+    s4.tirets.style.backgroundPositionX = -u + "px";
+    s4.mobiles.forEach((el) => {
+      const periode = 2700, x = ((+el.dataset.x - u * +el.dataset.v) % periode + periode) % periode - 760;
+      el.style.left = x + "px";
+    });
+  });
+  rideau(T.dormir);
+
+  /* 5 · la voiture qui dort, puis le réveil */
+  plan("#s5", [[T.dormir, T.inscrire]]);
+  monter("#s5t1", T.dormir + 0.2, 0.09);
+  partir("#s5t1", T.reveil - 0.3, 0.02);
+  tw("#s5m .k-eye", { o: [0, 1] }, T.reveil, 0.05); tw("#s5m .k-mouth", { o: [0, 1] }, T.reveil, 0.05);
+  tw("#s5m .k-lids", { o: [1, 0] }, T.reveil, 0.05); tw("#s5m .k-mouth-o", { o: [1, 0] }, T.reveil, 0.05);
+  tw("#s5m .k-zzz", { o: [1, 0] }, T.reveil - 0.05, 0.1);
+  tw("#s5m .k-car", { sy: 0.9, sx: 1.05 }, T.reveil - 0.1, 0.1); tw("#s5m .k-car", { sy: 1.06, sx: 0.97 }, T.reveil, 0.12); tw("#s5m .k-car", { sy: 1, sx: 1 }, T.reveil + 0.2, 0.2);
+  tw("#s5m", { y: -120 }, T.reveil, 0.22); tw("#s5m", { y: 0 }, T.reveil + 0.22, 0.24, E.in);
+  tw("#s5m .k-car", { sy: 0.9, sx: 1.06 }, T.reveil + 0.46, 0.07); tw("#s5m .k-car", { sy: 1, sx: 1 }, T.reveil + 0.53, 0.3, E.back);
+  monter("#s5t2", T.reveil + 0.05, 0.08);
+  tw("#s5t2 .hl i", { sx: [0, 1] }, T.reveil + 0.75, 0.45, E.io);
+  regarder("#s5m", T.reveil + 0.7, 3.6, 0);
+  cligner("#s5m", T.reveil + 1.15);
+  partir("#s5t2", T.inscrire - 0.34, 0.02);
+  tw("#s5t2 .hl i", { o: 0 }, T.inscrire - 0.34, 0.2);
+  tw("#s5m", { x: -900 }, T.inscrire - 0.4, 0.38, E.in);
+  const s5 = { haut: $("#s5m .k-top"), z: $$("#s5m .k-z") };
+  fx.push((t) => {
+    const dort = 1 - p(t, T.reveil - 0.1, T.reveil);
+    const souffle = Math.sin((t - T.dormir) * 2.6) * dort;
+    s5.haut.style.transform = `scale(${1 + 0.012 * souffle},${1 + 0.035 * souffle})`;
+    s5.z.forEach((z, i) => {
+      const k = (((t - T.dormir) / 1.5 + i * 0.33) % 1 + 1) % 1;
+      z.style.opacity = Math.sin(k * Math.PI) * 0.9;
+      z.style.transform = `translate(${k * 7}px,${6 - k * 19}px) scale(${0.6 + k * 0.55})`;
+    });
+  });
+
+  /* 6 · on l'inscrit */
+  plan("#preter", [[T.inscrire, T.deux]]);
+  tw("#e-a2, #e-a3", { o: 0 }, T.dormir, 0.01);
+  tw("#e-b1", { o: [0, 1] }, T.dormir, 0.01);
+  monter("#b1", T.inscrire + 0.02);
+  arriver("#e-b1 .photo", T.inscrire + 0.3);
+  arriver("#e-b1 .item", T.inscrire + 0.38, 0.07, 30, 0.4);
+  $$("#e-b1 .coche span").forEach((el, i) => eclore(el, T.coches[i]));
+
+  /* 7 · on fixe le prix */
+  const glisse2 = T.prix - 0.3;
+  tw("#e-b1", { x: -440 }, glisse2, 0.42, E.io); tw("#e-b2", { x: [440, 0] }, glisse2, 0.42, E.io);
+  tw("#b1", { o: 0.2 }, T.prix, 0.4);
+  monter("#b2", T.prix);
+  eclore("#publier", m(11, 2));
+  toucher(1590, 780, 1450, 944, m(11, 2.1), T.touchePublier);
+  tw("#publier", { s: 0.94 }, T.touchePublier - 0.03, 0.07); tw("#publier", { s: 1 }, T.touchePublier + 0.05, 0.25, E.back);
+  const prixj = $("#prixj"), glFond = $("#gl-fond"), glBouton = $("#gl-bouton");
+  fx.push((t) => {
+    const k = E.io(p(t, m(11, 0.4), m(11, 1.8)));
+    prixj.textContent = "CHF " + Math.round(mix(38, 62, k)) + ".00";
+    const pos = mix(26, 58, k);
+    glFond.style.width = pos + "%"; glBouton.style.left = pos + "%";
+  });
+
+  /* 8 · elle rapporte */
+  const glisse3 = T.rapporter - 0.24;
+  tw("#e-b2", { x: -440 }, glisse3, 0.4, E.io); tw("#e-b3", { x: [440, 0] }, glisse3, 0.4, E.io);
+  tw("#b2", { o: 0.2 }, T.rapporter, 0.4);
+  monter("#b3", T.rapporter);
+  const jours = $$("#e-b3 .jour"), notifs = $$("#e-b3 .notif");
+  tw("#e-b3 .jour i", { o: [0, 0] }, 0, 0.01);
+  [[5, 6], [2], [4]].forEach((liste, i) => {
+    liste.forEach((j) => { tw(jours[j].querySelector("i"), { o: 1, s: [0.4, 1] }, T.reservations[i], 0.3, E.back); });
+    tw(notifs[i], { y: [-34, 0], o: [0, 1] }, T.reservations[i], 0.4, E.doux);
+  });
+  plan("#pieces", [[T.rapporter, T.deux]]);
+  const pieces = $$(".piece");
+  fx.push((t) => {
+    pieces.forEach((el, i) => {
+      const dt = t - T.pieces[i], k = serre(dt / 0.55);
+      if (dt <= 0) { el.style.opacity = 0; return; }
+      const e = E.out(k), x = mix(760, 1062 + i * 116, e), y = mix(470, 770, k) - 250 * 4 * k * (1 - k);
+      const rebond = dt > 0.55 ? 1 + 0.16 * Math.exp(-9 * (dt - 0.55)) * Math.sin(34 * (dt - 0.55)) : mix(0.35, 1, e);
+      el.style.opacity = 1;
+      el.style.transform = `translate(${x}px,${y}px) rotate(${-200 * (1 - e)}deg) scale(${rebond})`;
+    });
+  });
+  rideau(T.deux);
+
+  /* 9 · les deux à la fois */
+  plan("#s9", [[T.deux, T.signature + 0.02]]);
+  monter("#s9a", T.deux + 0.2, 0.07);
+  monter("#s9b", m(13, 2), 0.07);
+  tw("#s9b .hl i", { sx: [0, 1] }, m(13, 2.7), 0.4, E.io);
+  partir("#s9t", T.signature - 0.3, 0.012, 0.26);
+  tw("#s9b .hl i", { o: 0 }, T.signature - 0.3, 0.16);
+
+  /* 10 · signature */
+  plan("#s10", [[T.signature, DUREE + 1]]);
+  tw("#s10m", { x: [-1400, 0] }, T.signature + 0.02, 0.9, E.doux);
+  tw("#s10m", { r: 3.5 }, T.signature + 0.55, 0.2); tw("#s10m", { r: 0 }, T.signature + 0.78, 0.3, E.back);
+  sursaut("#s10m svg", T.klaxon2); sursaut("#s10m svg", T.klaxon2 + 0.2);
+  cligner("#s10m", m(15, 1.6));
+  tw("#s10s", { y: [30, 0], o: [0, 1] }, T.logo + 0.1, 0.55);
+  const s10 = { el: $("#s10m"), roues: $$("#s10m .k-wheel"), traits: $("#s10m .k-lines"), lettres: $$("#s10w > *") };
+  const debutMot = m(14, 2.6);
+  fx.push((t) => {
+    if (t < T.signature) return;
+    const x = lire(s10.el, "x", t), vitesse = Math.abs(x - lire(s10.el, "x", t - 0.03));
+    s10.roues.forEach((r) => { r.style.transform = `rotate(${(x / 33.7) * 57.3}deg)`; });
+    s10.traits.style.opacity = serre(vitesse / 60) * 0.3;
+    s10.lettres.forEach((trait, i) => {
+      const k = E.io(p(t, debutMot + i * 0.085, debutMot + i * 0.085 + 0.24));
+      trait.style.strokeDasharray = "1";
+      trait.style.strokeDashoffset = 1 - k;
+      trait.style.opacity = k > 0.001 ? 1 : 0;
+    });
+  });
+
+  tw("#legal", { o: [0, 1] }, m(2, 1), 0.4); tw("#legal", { o: 0 }, T.partir - 0.2, 0.3);
+  tw("#legal", { o: 1 }, T.inscrire + 0.4, 0.4); tw("#legal", { o: 0 }, T.deux - 0.3, 0.2);
+
+  compiler();
+
+  /* ================= le son, fabriqué sur place ================= */
+  const MIDI = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const ACCORDS = { C: { b: 36, n: [60, 64, 67] }, G: { b: 43, n: [59, 62, 67] }, Am: { b: 45, n: [57, 60, 64] }, F: { b: 41, n: [57, 60, 65] } };
+  const GRILLE = ["C", "G", "Am", "F", "C", "G", "Am", "F", "Am", "G", "C", "G", "Am", "F", "C", "C"];
+  const AIR = { C: [76, 0, 79, 0, 84, 0, 79, 76], G: [74, 0, 79, 0, 83, 0, 79, 74], Am: [72, 0, 76, 0, 81, 0, 76, 72], F: [72, 0, 77, 0, 81, 79, 77, 76] };
+
+  /* Programme toute la bande-son sur `ctx`. `depuis` : position de lecture ; `depart` : heure du contexte. */
+  function fabriquerSon(ctx, depuis, depart) {
+    const ok = (t) => t >= depuis - 0.005;
+    const a = (t) => Math.max(0, depart + (t - depuis));
+
+    const bus = ctx.createGain(); bus.gain.value = 1.15;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+    const maitre = ctx.createGain();
+    bus.connect(comp); comp.connect(maitre); maitre.connect(ctx.destination);
+
+    const n = Math.floor(ctx.sampleRate * 2);
+    const bruit = ctx.createBuffer(1, n, ctx.sampleRate);
+    const impulsion = ctx.createBuffer(2, n, ctx.sampleRate);
+    let graine = 7;
+    const alea = () => { graine = (graine * 16807) % 2147483647; return graine / 1073741823.5 - 1; };
+    const db = bruit.getChannelData(0);
+    for (let i = 0; i < n; i++) db[i] = alea();
+    for (let c = 0; c < 2; c++) { const d = impulsion.getChannelData(c); for (let i = 0; i < n; i++) d[i] = alea() * Math.pow(1 - i / n, 3.2); }
+    const salle = ctx.createConvolver(); salle.buffer = impulsion;
+    const versSalle = ctx.createGain(); versSalle.gain.value = 0.5;
+    versSalle.connect(salle); salle.connect(bus);
+
+    function enveloppe(g, t, attaque, duree, niveau, tenu) {
+      g.gain.setValueAtTime(0.0001, t);
+      if (tenu) {
+        g.gain.linearRampToValueAtTime(niveau, t + attaque);
+        g.gain.setValueAtTime(niveau, Math.max(t + attaque, t + duree - tenu));
+        g.gain.linearRampToValueAtTime(0.0001, t + duree);
+      } else {
+        g.gain.exponentialRampToValueAtTime(niveau, t + attaque);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+      }
+    }
+    function sortie(g, salleNiveau) {
+      g.connect(bus);
+      if (salleNiveau) { const s = ctx.createGain(); s.gain.value = salleNiveau; g.connect(s); s.connect(versSalle); }
+    }
+    function note(T0, o) {
+      if (!ok(T0)) return;
+      const t = a(T0), duree = o.d || 0.3;
+      const osc = ctx.createOscillator(); osc.type = o.type || "sine";
+      osc.frequency.setValueAtTime(o.f, t);
+      if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + (o.df || duree));
+      if (o.det) osc.detune.value = o.det;
+      const g = ctx.createGain(); enveloppe(g, t, o.a || 0.005, duree, o.g || 0.2, o.tenu);
+      let src = osc;
+      if (o.lp) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.lp; osc.connect(f); src = f; }
+      src.connect(g); sortie(g, o.salle);
+      osc.start(t); osc.stop(t + duree + 0.05);
+    }
+    function souffle(T0, o) {
+      if (!ok(T0)) return;
+      const t = a(T0), duree = o.d || 0.05;
+      const src = ctx.createBufferSource(); src.buffer = bruit; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = o.type || "highpass"; f.Q.value = o.q || 0.8;
+      f.frequency.setValueAtTime(o.f, t);
+      if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + duree);
+      const g = ctx.createGain();
+      if (o.vague) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(o.g, t + duree * 0.6); g.gain.linearRampToValueAtTime(0.0001, t + duree); }
+      else enveloppe(g, t, 0.001, duree, o.g || 0.1);
+      src.connect(f); f.connect(g); sortie(g, o.salle);
+      src.start(t, (T0 * 0.37) % 1.5); src.stop(t + duree + 0.05);
+    }
+
+    /* instruments */
+    const marimba = (t, n, g) => { note(t, { f: MIDI(n), type: "triangle", d: 0.32, g, lp: 3600, salle: 0.25 }); note(t, { f: MIDI(n) * 4, d: 0.09, g: g * 0.22 }); };
+    const cloche = (t, n, g, d) => { note(t, { f: MIDI(n), d: d || 0.55, g, salle: 0.5 }); note(t, { f: MIDI(n) * 3, d: (d || 0.55) * 0.3, g: g * 0.16 }); };
+    const basse = (t, n, d) => { note(t, { f: MIDI(n), d, g: 0.3, a: 0.008 }); note(t, { f: MIDI(n + 12), type: "triangle", d: d * 0.8, g: 0.1, lp: 700 }); };
+    const pied = (t, g) => note(t, { f: 150, f2: 44, df: 0.1, d: 0.24, g: g || 0.75, a: 0.002 });
+    const clap = (t, g) => { souffle(t, { type: "bandpass", f: 1500, q: 0.9, d: 0.1, g: g || 0.2, salle: 0.3 }); souffle(t + 0.012, { type: "bandpass", f: 1900, q: 0.9, d: 0.07, g: (g || 0.2) * 0.7 }); };
+    const charley = (t, g) => souffle(t, { f: 8200, d: 0.035, g });
+    const nappe = (t, notes, d, g) => notes.forEach((nn, i) => { note(t, { f: MIDI(nn), type: "triangle", det: i % 2 ? 7 : -7, d, g, a: 0.3, tenu: 0.6, lp: 1500, salle: 0.5 }); });
+    /* bruitages */
+    const passage = (t, d, g, monte) => souffle(t, { type: "bandpass", f: monte ? 350 : 3800, f2: monte ? 3800 : 350, q: 1.1, d, g, vague: true, salle: 0.3 });
+    const bulle = (t, f, g) => note(t, { f, f2: f * 1.55, d: 0.09, g: g || 0.13, salle: 0.2 });
+    const clic = (t) => { note(t, { f: 1500, f2: 700, d: 0.045, g: 0.16 }); souffle(t, { f: 3200, d: 0.02, g: 0.07 }); };
+    const carillon = (t, g) => [84, 88, 91].forEach((nn, i) => cloche(t + i * 0.07, nn, g || 0.1, 0.5));
+    const piece = (t, i) => { note(t, { f: MIDI(83 + i), type: "square", d: 0.07, g: 0.045, lp: 6000, tenu: 0.02 }); note(t + 0.07, { f: MIDI(88 + i), type: "square", d: 0.34, g: 0.05, lp: 6000, salle: 0.4 }); };
+    const klaxon = (t) => [0, 0.2].forEach((dt) => [494, 622].forEach((f) => note(t + dt, { f, type: "square", d: 0.13, g: 0.055, a: 0.01, tenu: 0.03, lp: 2200, salle: 0.25 })));
+    const roulement = (t0, t1) => { const pas = B / 4, nb = Math.round((t1 - t0) / pas); for (let i = 0; i < nb; i++) souffle(t0 + i * pas, { type: "bandpass", f: 2300, q: 0.7, d: 0.05, g: 0.04 + 0.14 * (i / nb) }); };
+
+    /* la musique, mesure par mesure */
+    for (let mes = 0; mes < 16; mes++) {
+      const t0 = m(mes), acc = ACCORDS[GRILLE[mes]];
+      const plein = (mes >= 2 && mes <= 7) || (mes >= 10 && mes <= 13);
+      const fort = mes >= 10 && mes <= 13;
+      if (mes !== 8 && mes !== 15) [0, 1, 2, 1, 0, 2, 1, 2].forEach((i, k) => marimba(t0 + k * B / 2, acc.n[i] + 12, mes < 2 ? 0.11 : mes === 14 ? 0.08 : 0.1));
+      if (mes === 1) [0.5, 1.5, 2.5, 3.5].forEach((b) => charley(t0 + b * B, 0.05));
+      if (plein) {
+        (fort ? [0, 1, 2, 3] : [0, 2]).forEach((b) => pied(t0 + b * B));
+        if (!fort) pied(t0 + 3.5 * B, 0.4);
+        [1, 3].forEach((b) => clap(t0 + b * B));
+        for (let k = 0; k < 8; k++) charley(t0 + k * B / 2, k % 2 ? 0.075 : 0.035);
+        [0, 1.5, 2, 3.5].forEach((b) => basse(t0 + b * B, acc.b, b % 1 ? 0.2 : 0.36));
+      }
+      if ((mes >= 4 && mes <= 7) || fort) AIR[GRILLE[mes]].forEach((nn, k) => { if (nn) cloche(t0 + k * B / 2, nn, 0.06, 0.42); });
+    }
+    /* la voiture dort : berceuse sans batterie */
+    nappe(m(8), [57, 60, 64, 69], MESURE + 0.2, 0.03);
+    [[0, 76], [1, 72], [2, 69], [3, 72]].forEach(([b, nn]) => cloche(m(8, b), nn, 0.07, 1.1));
+    /* le réveil */
+    nappe(m(9), [55, 59, 62, 67], MESURE, 0.04);
+    [0, 2].forEach((b) => pied(m(9, b), 0.6));
+    roulement(m(9, 2), m(10));
+    passage(m(9, 1.5), MESURE - 1.5 * B, 0.09, true);
+    /* la signature */
+    pied(m(14)); pied(m(14, 2), 0.6); clap(m(14, 1), 0.12); clap(m(14, 3), 0.12);
+    nappe(m(14), [48, 60, 64, 67], 3.6, 0.045);
+    basse(m(14), 36, 0.9);
+    [[0, 79], [0.5, 84], [1, 88]].forEach(([b, nn]) => cloche(m(15, b), nn, 0.13, 1.5));
+    [60, 64, 67, 72].forEach((nn) => marimba(m(15, 1), nn, 0.07));
+    basse(m(15, 1), 36, 1.2);
+
+    /* les bruitages, calés sur l'image */
+    passage(0.08, 0.5, 0.07, true);
+    bulle(m(0, 2), 420, 0.16);
+    passage(3.36, 0.42, 0.1, false);
+    passage(T.choisir, 0.5, 0.1, true);
+    bulle(m(2, 1), 520);
+    T.cartes.forEach((t, i) => bulle(t, 560 + i * 90));
+    clic(T.toucheCarte);
+    passage(glisse, 0.38, 0.07, true);
+    T.lignes.forEach((t, i) => bulle(t, 640 + i * 60, 0.09));
+    bulle(T.total, 880, 0.13);
+    bulle(m(5, 0), 700);
+    clic(T.touchePayer);
+    carillon(T.touchePayer + 0.2, 0.11);
+    passage(T.partir, 0.5, 0.1, false);
+    klaxon(T.klaxon1);
+    passage(T.dormir - 0.75, 0.8, 0.14, true);
+    note(T.reveil, { f: 280, f2: 820, d: 0.22, g: 0.15, salle: 0.3 });
+    cloche(T.reveil + 0.2, 91, 0.1, 0.6);
+    passage(T.inscrire - 0.4, 0.45, 0.09, false);
+    T.coches.forEach((t, i) => bulle(t, 700 + i * 120, 0.14));
+    passage(glisse2, 0.38, 0.07, true);
+    for (let i = 0; i < 6; i++) note(m(11, 0.5 + i * 0.2), { f: 1100 + i * 90, d: 0.03, g: 0.05 });
+    bulle(m(11, 2), 700);
+    clic(T.touchePublier);
+    carillon(T.touchePublier + 0.12, 0.08);
+    T.pieces.forEach((t, i) => piece(t + 0.5, i));
+    passage(T.deux - 0.4, 0.5, 0.13, true);
+    passage(T.signature - 0.05, 0.75, 0.1, false);
+    klaxon(T.klaxon2);
+    return maitre;
+  }
+
+  /* ================= lecture ================= */
+  const film = $("#film"), cadre = $("#cadre"), depart = $("#depart");
+  const btLecture = $("#lecture"), barre = $("#barre"), temps = $("#temps"), btSon = $("#son"), info = $("#info");
+  const etat = { t: 0, joue: false, son: true, ctx: null, maitre: null, horloge: null, image: 0 };
+
+  function cadrer() {
+    const l = cadre.clientWidth, h = cadre.clientHeight, s = Math.min(l / 1920, h / 1080);
+    film.style.transform = `translate(${(l - 1920 * s) / 2}px,${(h - 1080 * s) / 2}px) scale(${s})`;
+  }
+  new ResizeObserver(cadrer).observe(cadre);
+
+  function afficher() {
+    rendre(etat.t);
+    barre.value = etat.t;
+    temps.textContent = "0:" + String(Math.floor(etat.t)).padStart(2, "0") + " / 0:30";
+    btLecture.textContent = etat.joue ? "Pause" : etat.t >= DUREE ? "Revoir" : "Lire";
+  }
+  function maintenant() {
+    const h = etat.horloge;
+    if (h.type === "son") return h.depuis + Math.max(0, etat.ctx.currentTime - h.depart - (etat.ctx.outputLatency || 0));
+    return h.depuis + (performance.now() - h.depart) / 1000;
+  }
+  function boucle() {
+    if (!etat.joue) return;
+    etat.t = Math.min(DUREE, maintenant());
+    if (etat.t >= DUREE) {
+      /* la dernière note finit de résonner avant qu'on coupe */
+      const fini = etat.ctx;
+      etat.joue = false; etat.ctx = null; etat.maitre = null;
+      if (fini) setTimeout(() => { try { fini.close(); } catch (e) { /* déjà fermé */ } }, 2500);
+    }
+    afficher();
+    if (etat.joue) etat.image = requestAnimationFrame(boucle);
+  }
+  function couperSon() {
+    if (etat.ctx) { try { etat.ctx.close(); } catch (e) { /* déjà fermé */ } }
+    etat.ctx = null; etat.maitre = null;
+  }
+  async function lire_() {
+    if (etat.joue) return;
+    if (etat.t >= DUREE - 0.01) etat.t = 0;
+    depart.hidden = true;
+    etat.joue = true;
+    info.textContent = "";
+    couperSon();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let ctx = null;
+    try {
+      ctx = new AC();
+      await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 300))]);
+    } catch (e) { ctx = null; }
+    if (!etat.joue) { if (ctx) ctx.close(); return; }
+    if (ctx && ctx.state === "running") {
+      const debut = ctx.currentTime + 0.08;
+      etat.ctx = ctx;
+      etat.maitre = fabriquerSon(ctx, etat.t, debut);
+      etat.maitre.gain.value = etat.son ? 1 : 0;
+      etat.horloge = { type: "son", depart: debut, depuis: etat.t };
+    } else {
+      if (ctx) ctx.close();
+      etat.horloge = { type: "image", depart: performance.now(), depuis: etat.t };
+      info.textContent = "Le son n'a pas pu démarrer sur cet appareil. La publicité joue sans le son.";
+    }
+    cancelAnimationFrame(etat.image);
+    boucle();
+  }
+  function pause() {
+    if (!etat.joue) return;
+    etat.t = Math.min(DUREE, maintenant());
+    etat.joue = false;
+    cancelAnimationFrame(etat.image);
+    couperSon();
+    afficher();
+  }
+  function aller(t) {
+    const jouait = etat.joue;
+    if (jouait) pause();
+    etat.t = serre(+t, 0, DUREE);
+    afficher();
+    return jouait;
+  }
+
+  $("#lancer").addEventListener("click", lire_);
+  btLecture.addEventListener("click", () => (etat.joue ? pause() : lire_()));
+  let reprendre = false;
+  barre.addEventListener("input", () => { depart.hidden = true; reprendre = aller(barre.value) || reprendre; });
+  barre.addEventListener("change", () => { if (reprendre) { reprendre = false; lire_(); } });
+  btSon.addEventListener("click", () => {
+    etat.son = !etat.son;
+    btSon.textContent = etat.son ? "Son activé" : "Son coupé";
+    btSon.setAttribute("aria-pressed", etat.son);
+    if (etat.maitre) etat.maitre.gain.value = etat.son ? 1 : 0;
+  });
+  $("#plein").addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (cadre.requestFullscreen) cadre.requestFullscreen().catch(() => { info.textContent = "Le plein écran n'est pas disponible ici."; });
+    else info.textContent = "Le plein écran n'est pas disponible ici.";
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" || /^(BUTTON|INPUT)$/.test(e.target.tagName)) return;
+    e.preventDefault();
+    etat.joue ? pause() : lire_();
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+
+  /* Image d'attente : l'accroche. `?t=12.5` ouvre le film arrêté sur un instant précis. */
+  const demande = parseFloat(new URLSearchParams(location.search).get("t"));
+  cadrer();
+  const attente = () => {
+    if (Number.isFinite(demande)) { depart.hidden = true; etat.t = serre(demande, 0, DUREE); afficher(); }
+    else if (!depart.hidden) rendre(2.9);
+  };
+  attente();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(attente);
+
+  /* Pour les essais : aller à un instant, et mesurer la bande-son sans la jouer. */
+  window.karlyPub = {
+    aller, lire: lire_, pause, T,
+    async mesurer() {
+      const ctx = new OfflineAudioContext(2, 44100 * DUREE, 44100);
+      fabriquerSon(ctx, 0, 0);
+      const rendu = await ctx.startRendering(), g = rendu.getChannelData(0), parSeconde = [];
+      let crete = 0;
+      for (let s = 0; s < DUREE; s++) {
+        let somme = 0;
+        for (let i = s * 44100; i < (s + 1) * 44100; i++) { somme += g[i] * g[i]; crete = Math.max(crete, Math.abs(g[i])); }
+        parSeconde.push(+Math.sqrt(somme / 44100).toFixed(3));
+      }
+      return { crete: +crete.toFixed(3), parSeconde };
+    },
+  };
+})();
+</script>
+</body>
+</html>

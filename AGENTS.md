@@ -2,7 +2,7 @@
 
 Web app de location de voitures. Promesse : réserver une voiture doit être aussi simple que commander un trajet. On choisit, on paie, on part.
 
-Statut : phase de conception. Il n'y a pas encore de code d'application dans ce dépôt.
+Statut : phase de conception. Le dépôt contient une maquette web cliquable dans `site/`, sans serveur : tout ce qu'on y saisit reste sur l'appareil. Ce n'est pas encore le code de l'application finale.
 
 ## Ce que Karly doit être
 
@@ -96,5 +96,7 @@ Elles viennent des reproches les plus fréquents faits aux apps du marché. Elle
 | `PRODUCT.md` | Contexte produit (utilisateurs, positionnement, engagements de marque) |
 | `docs/design-system/` | Ébauches du design system |
 | `assets/logo/` | Mascottes retenues et pistes de logo écartées, en SVG |
+| `site/` | Maquette web de l'app : recherche, réservation, locations, messages, mise en location d'une voiture. Se lance avec la configuration `karly-docs`, à l'adresse `/site/` |
+| `pub/` | Publicité animée de 30 secondes, avec le son. Se lance avec la configuration `karly-docs`, à l'adresse `/pub/` |
 
 Documentation, messages de commit et textes de l'app sont en français.

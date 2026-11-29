@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Karly · Trouver une voiture</title>
+<meta name="description" content="Karly, la location de voiture, simplement : on choisit, on paie, on part. Le prix affiché est le prix payé.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/karly.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-flux="non">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="wordmark" viewBox="0 18 206 116"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M6 28V100M32 62L6 86M16 77L34 100"/><circle cx="70" cy="81" r="19"/><path d="M89 62V100"/><path d="M109 62V100M109 82C109 69 117 62 129 62"/><path d="M146 28V100"/><path d="M165 62L182 100M199 62L173 124"/></g></symbol>
+  <symbol id="car" viewBox="8 28 106 74"><path d="M15 80Q15 60 27 58L34 44Q38 34 49 34H66Q76 34 82 44L90 57Q105 59 107 72V80Q107 87 100 87H22Q15 87 15 80Z" fill="currentColor"/><path d="M40 56L44 46Q46 41 51 41H57V56Z" fill="#fff" opacity=".85"/><path d="M61 56V41H65Q70 41 73 46L79 56Z" fill="#fff" opacity=".85"/><circle cx="38" cy="87" r="11" fill="#20242E"/><circle cx="38" cy="87" r="4.4" fill="#C9CED8"/><circle cx="85" cy="87" r="11" fill="#20242E"/><circle cx="85" cy="87" r="4.4" fill="#C9CED8"/></symbol>
+  <symbol id="van" viewBox="8 28 106 74"><path d="M13 81V44Q13 36 21 36H70Q77 36 81 42L92 57Q107 59 107 72V80Q107 87 100 87H19Q13 87 13 81Z" fill="currentColor"/><path d="M70 56V43H73Q76 43 78 46L85 56Z" fill="#fff" opacity=".85"/><path d="M64 42V82" stroke="#fff" stroke-width="1.6" opacity=".5"/><circle cx="36" cy="87" r="11" fill="#20242E"/><circle cx="36" cy="87" r="4.4" fill="#C9CED8"/><circle cx="85" cy="87" r="11" fill="#20242E"/><circle cx="85" cy="87" r="4.4" fill="#C9CED8"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4L3.5 19h17z"/><path d="M12 10v4M12 16.6v.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5L20 3M16 7l3 3"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 114 2c-.9.6-1.6 1.1-1.6 2.200M12 16.8v.2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-3.6 4-5.4 7.5-5.400s6.5 1.8 7.5 5.4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.500h3l1.5-2.500h7L17 8.500h3v10H4z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-5.8 6.5-11a6.5 6.5 0 10-13 0c0 5.2 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500l7 2.500v5.500c0 4.3-2.9 7.4-7 9-4.1-1.6-7-4.7-7-9V6z"/><path d="M9 12l2.2 2.200L15 10.4"/></symbol>
+  <symbol id="i-road" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20L9.5 4M17 20L14.5 4M12 6v2.500M12 11v2.500M12 16v2.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.500V8a3.5 3.5 0 017 0v2.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l2.4 5 5.4.700-4 3.8 1 5.400L12 16.3 7.2 18.900l1-5.4-4-3.8 5.4-.7z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.800v.2"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10.500h17"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 6.500a2.5 2.5 0 012.500-2.500h10a2.5 2.5 0 012.500 2.500v7a2.5 2.5 0 01-2.500 2.500H11l-4.500 4v-4a2.500 2.500 0 01-2-2.500z"/></symbol>
+</svg>
+
+<a class="skip" href="#vue">Aller au contenu</a>
+
+<header class="top">
+  <div class="dedans">
+    <button type="button" class="rond" id="ouvrir-menu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menu"><svg aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
+    <a class="k-logo" href="#/" aria-label="Karly, accueil">
+      <span class="k-tile"><img src="img/karly-de-face.svg" alt="" width="32" height="27"></span>
+      <svg class="k-word" aria-hidden="true" focusable="false"><use href="#wordmark"/></svg>
+    </a>
+    <nav class="liens" aria-label="Navigation principale">
+      <a href="#/" data-onglet="rechercher">Rechercher</a>
+      <a href="#/locations" data-onglet="locations">Locations</a>
+      <a href="#/messages" data-onglet="messages">Messages</a>
+    </nav>
+    <a class="k-btn quiet louer" href="#/ajouter" data-onglet="ajouter">Louer ma voiture</a>
+    <a class="me" id="pastille" href="#/profil" data-onglet="profil" aria-label="Profil"></a>
+  </div>
+</header>
+
+<dialog class="tiroir" id="menu" aria-label="Menu">
+  <div class="dedans">
+    <button type="button" class="rond" id="fermer-menu" aria-label="Fermer le menu"><svg aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+    <nav aria-label="Menu">
+      <ul>
+        <li><a href="#/">Rechercher</a></li>
+        <li><a href="#/locations">Locations</a></li>
+        <li><a href="#/messages">Messages</a></li>
+      </ul>
+      <ul>
+        <li><a href="#/ajouter">Louer ma voiture</a></li>
+        <li><a href="#/ajouter/voitures">Mes voitures</a></li>
+      </ul>
+      <ul>
+        <li><a href="#/profil">Profil</a></li>
+      </ul>
+      <ul>
+        <li><a href="#/comment">Comment ça marche</a></li>
+        <li><a href="#/aide">Aide</a></li>
+      </ul>
+    </nav>
+    <a class="discret" href="#/credits">Crédits photos</a>
+  </div>
+</dialog>
+
+<p class="k-notice warn horsligne" id="horsligne" role="status" hidden>
+  <svg aria-hidden="true" focusable="false"><use href="#i-alert"/></svg>
+  <span>Tu es hors ligne. Tes locations et l'état des lieux restent utilisables.</span>
+</p>
+
+<main id="vue" tabindex="-1"></main>
+
+<nav class="k-tabs" aria-label="Navigation">
+  <a href="#/" data-onglet="rechercher"><i><svg aria-hidden="true" focusable="false"><use href="#i-search"/></svg></i>Rechercher</a>
+  <a href="#/locations" data-onglet="locations"><i><svg aria-hidden="true" focusable="false"><use href="#i-key"/></svg></i>Locations</a>
+  <a href="#/messages" data-onglet="messages"><i><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg></i>Messages</a>
+  <a href="#/ajouter" data-onglet="ajouter"><i><svg aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></i>Ajouter</a>
+</nav>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dialogue" aria-labelledby="dlg-titre"></dialog>
+
+<noscript><p class="sans-js">Karly a besoin de JavaScript pour fonctionner. Active-le dans ton navigateur, puis recharge la page.</p></noscript>
+
+<script src="js/mascotte.js"></script>
+<script src="js/prix.js"></script>
+<script src="js/stockage.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

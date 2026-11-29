@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-11-22T16:17:05.395Z",
         "reason": "Décidé par Claude : ombres d'élévation douces teintées bleu nuit sur fond blanc, pas un halo ; la page n'est pas sombre"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "pub/index.html"
+        ],
+        "createdAt": "2026-11-22T19:04:30.729Z",
+        "reason": "Claude: faux positif, les cartes sont l'écran d'app dessiné dans un téléphone factice au sein du film publicitaire, pas une interface imbriquée"
       }
     ]
   }
