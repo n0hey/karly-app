@@ -951,29 +951,126 @@
   }
   function fil(messages) {
     if (!messages.length) return `<p class="muted">Aucun message pour l'instant. Écris ta question au propriétaire.</p>`;
-    return `<ol class="fil">${messages.map((m) => `<li><p>${esc(m.texte)}</p><small>${esc(quand(m.date))}</small></li>`).join("")}</ol>`;
+    return `<ol class="fil">${messages.map((m) => `<li${m.de === "moi" ? "" : ` class="eux"`}><p>${esc(m.texte)}</p><small>${m.exemple ? "Réponse d'exemple · " : ""}${esc(quand(m.date))}</small></li>`).join("")}</ol>`;
+  }
+  /* Non lue : le dernier message vient de l'autre personne et la conversation n'a pas été ouverte depuis. */
+  function nonLue(c) {
+    const m = dernier(c);
+    return m.de !== "moi" && !(c.luLe && new Date(c.luLe) >= new Date(m.date));
+  }
+  const FILTRES_MESSAGES = [["tous", "Tous"], ["nonlus", "Non lus"], ["archives", "Archivés"]];
+
+  /* Personne ne répond encore derrière la maquette. Pour qu'on voie une conversation vivre (message reçu,
+     non lu), une réponse d'exemple arrive peu après un envoi. Elle est toujours signalée comme exemple.
+     L'heure prévue est gardée avec la conversation : la réponse arrive aussi si l'app a été fermée entre-temps. */
+  const DELAI_EXEMPLE = 8000;
+  const REPONSES_EXEMPLE = [
+    "Bonjour, merci pour ton message. Je regarde ça et je te réponds dans la journée.",
+    "Bien reçu. Je vérifie et je te confirme ce soir.",
+    "Merci pour ta question. Je reviens vers toi dès que j'ai l'information.",
+  ];
+  let surExemple = null;   // ce que l'écran affiché fait quand une réponse arrive
+  let minuterieExemple = 0;
+
+  function livrerExemples() {
+    const maintenant = Date.now();
+    let livre = false;
+    etat.conversations.forEach((c) => {
+      if (!c.exempleLe) return;
+      const prevu = new Date(c.exempleLe).getTime();
+      if (prevu > maintenant) return;
+      const rang = c.messages.filter((m) => m.exemple).length;
+      c.messages.push({ de: "proprio", exemple: true, texte: REPONSES_EXEMPLE[rang % REPONSES_EXEMPLE.length],
+        date: isNaN(prevu) ? new Date().toISOString() : c.exempleLe });
+      delete c.exempleLe;
+      livre = true;
+    });
+    if (livre) S.ecrire();
+    return livre;
+  }
+  function programmerExemples() {
+    clearTimeout(minuterieExemple);
+    const prevus = etat.conversations.filter((c) => c.exempleLe).map((c) => new Date(c.exempleLe).getTime() || 0);
+    if (!prevus.length) return;
+    minuterieExemple = setTimeout(() => {
+      if (livrerExemples() && surExemple) surExemple();
+      programmerExemples();
+    }, Math.max(0, Math.min(...prevus) - Date.now()) + 50);
   }
 
   function vueMessages() {
     const active = (c) => { const r = c.reservationId && reservation(c.reservationId); return r && ACTIVES.includes(r.statut) ? 1 : 0; };
-    const liste = etat.conversations.filter((c) => c.messages.length)
-      .sort((a, b) => active(b) - active(a) || new Date(dernier(b).date) - new Date(dernier(a).date));
-    if (!liste.length) {
-      afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">Messages</h1>
-        <div class="k-vide"><h2 class="t-3">Aucun message pour l'instant</h2>
+    /* « Tous » ne montre pas les conversations archivées : elles ont leur propre filtre. */
+    const ranger = () => {
+      const toutes = etat.conversations.filter((c) => c.messages.length)
+        .sort((a, b) => active(b) - active(a) || new Date(dernier(b).date) - new Date(dernier(a).date));
+      return {
+        tous: toutes.filter((c) => !c.archivee),
+        nonlus: toutes.filter((c) => !c.archivee && nonLue(c)),
+        archives: toutes.filter((c) => c.archivee),
+      };
+    };
+    let par = ranger();
+    const libelle = (id, nom) => nom + (id === "nonlus" && par.nonlus.length ? `<span class="compte"><span class="sr">, </span>${par.nonlus.length}</span>` : "");
+    if (!par[etat.filtreMessages]) etat.filtreMessages = "tous";
+
+    const ligne = (c) => {
+      const r = c.reservationId && reservation(c.reservationId);
+      const m = dernier(c);
+      const neuf = nonLue(c);
+      return `<li><a class="k-car${neuf ? " nonlu" : ""}" href="#/messages/${esc(c.cle)}">${visuel(c.voiture, "pic")}
+        <span class="mid"><b class="nom">${esc(c.voiture.modele)}</b><span class="ou">${r ? esc(quand(r.debut)) + " → " + esc(quand(r.fin)) : "Question avant de réserver"}</span>
+          <span class="extrait">${neuf ? `<span class="sr">Non lu : </span>` : ""}${m.de === "moi" ? "Toi : " : ""}${esc(m.texte)}</span></span>
+        <span class="price"><small>${esc(quandCourt(m.date))}</small>${neuf ? `<i class="point" aria-hidden="true"></i>` : ""}</span></a></li>`;
+    };
+    const rien = (filtre) => {
+      if (filtre === "archives") return `<div class="k-vide"><h2 class="t-3">Aucune conversation archivée</h2>
+        <p class="muted">Pour ranger une conversation terminée, ouvre-la, puis choisis «&nbsp;Archiver la conversation&nbsp;».</p></div>`;
+      if (filtre === "nonlus") return `<div class="k-vide"><span data-m="talk"></span><h2 class="t-3">Aucun message non lu</h2>
+        <p class="muted">Tu es à jour. Les réponses des propriétaires s'afficheront ici.</p>
+        ${par.tous.length ? `<button type="button" class="k-btn quiet" data-aller="tous">Voir tous les messages</button>` : ""}</div>`;
+      if (par.archives.length) return `<div class="k-vide"><span data-m="talk"></span><h2 class="t-3">Aucune conversation en cours</h2>
+        <p class="muted">Tes conversations sont rangées dans les archivés.</p>
+        <button type="button" class="k-btn quiet" data-aller="archives">Voir les archivés</button></div>`;
+      return `<div class="k-vide"><span data-m="talk"></span><h2 class="t-3">Aucun message pour l'instant</h2>
         <p class="muted">Tu peux écrire à un propriétaire depuis la fiche de sa voiture, ou depuis une de tes locations.</p>
-        <a class="k-btn" href="#/">Trouver une voiture</a></div></section>`);
-      return;
-    }
+        <a class="k-btn" href="#/">Trouver une voiture</a></div>`;
+    };
+
     afficher(`<section class="page etroit"><h1 class="t-1" id="titre" tabindex="-1">Messages</h1>
-      <ul class="liste">${liste.map((c) => {
-        const r = c.reservationId && reservation(c.reservationId);
-        const m = dernier(c);
-        return `<li><a class="k-car" href="#/messages/${esc(c.cle)}">${visuel(c.voiture, "pic")}
-          <span class="mid"><b class="nom">${esc(c.voiture.modele)}</b><span class="ou">${r ? esc(quand(r.debut)) + " → " + esc(quand(r.fin)) : "Question avant de réserver"}</span>
-            <span class="extrait">Toi : ${esc(m.texte)}</span></span>
-          <span class="price"><small>${esc(quandCourt(m.date))}</small></span></a></li>`;
-      }).join("")}</ul></section>`);
+      <div class="filtres" role="group" aria-label="Filtrer les conversations">
+        ${FILTRES_MESSAGES.map(([id, nom]) => `<button type="button" class="k-chip" data-filtre="${id}" aria-pressed="${etat.filtreMessages === id}">${libelle(id, nom)}</button>`).join("")}
+      </div>
+      <div id="conversations"></div></section>`);
+
+    const zone = $("#conversations");
+    const montrer = () => {
+      const filtre = etat.filtreMessages;
+      zone.innerHTML = par[filtre].length ? `<ul class="liste">${par[filtre].map(ligne).join("")}</ul>` : rien(filtre);
+      M.remplir(zone);
+      poserPhotos(zone);
+    };
+    const choisir = (filtre) => {
+      etat.filtreMessages = filtre; sauver();
+      $$("[data-filtre]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.filtre === filtre));
+      montrer();
+    };
+    $$("[data-filtre]").forEach((b) => b.addEventListener("click", () => choisir(b.dataset.filtre)));
+    /* Les boutons des écrans vides changent de filtre ; le focus suit vers le filtre choisi. */
+    zone.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-aller]");
+      if (!b) return;
+      const filtre = b.dataset.aller;
+      choisir(filtre);
+      $(`[data-filtre="${filtre}"]`).focus();
+    });
+    montrer();
+    /* Une réponse arrive pendant que la liste est affichée : la liste et le compteur se mettent à jour sur place. */
+    surExemple = () => {
+      par = ranger();
+      FILTRES_MESSAGES.forEach(([id, nom]) => { $(`[data-filtre="${id}"]`).innerHTML = libelle(id, nom); });
+      montrer();
+    };
   }
 
   async function vueConversation(moi, cle) {
@@ -993,6 +1090,8 @@
       }
     }
     if (!voiture) { vueIntrouvable("Cette conversation n'existe pas sur cet appareil."); return; }
+    /* Ouvrir une conversation la marque comme lue. */
+    if (c && c.messages.length && nonLue(c)) { c.luLe = new Date().toISOString(); S.ecrire(); }
 
     const lien = r
       ? `<a class="bandeau" href="#/location/${esc(r.id)}">${badgeStatut(r.statut)}<span>${esc(quand(r.debut))} → ${esc(quand(r.fin))}</span>${ic("next")}</a>`
@@ -1009,7 +1108,8 @@
         <div id="avert"></div>
         <button class="k-btn block">Envoyer le message</button>
       </form>
-      <p class="k-notice">${ic("info")}<span>La messagerie n'est pas encore reliée aux propriétaires : tes messages restent sur cet appareil et personne ne les reçoit.</span></p>
+      <div id="rangement"></div>
+      <p class="k-notice">${ic("info")}<span>La messagerie n'est pas encore reliée aux propriétaires : tes messages restent sur cet appareil et personne ne les reçoit. Pour montrer une conversation, la maquette écrit elle-même une réponse d'exemple quelques secondes après ton message.</span></p>
     </section>`, true);
 
     const champ = $("#msg");
@@ -1020,6 +1120,39 @@
     const montrer = (pb) => { $("#e-msg").innerHTML = pb ? erreur(pb) : ""; $("#c-msg").classList.toggle("err", !!pb); champ.setAttribute("aria-invalid", !!pb); };
     champ.addEventListener("input", () => { etat.brouillonsMessages[cle] = champ.value; sauver(); avertir(); montrer(""); });
     avertir();
+    /* Une réponse qui arrive pendant qu'on regarde la conversation s'ajoute au fil et compte comme lue.
+       Le champ de saisie n'est pas touché. */
+    surExemple = () => {
+      const conv = conversation(cle);
+      if (!conv) return;
+      if (nonLue(conv)) { conv.luLe = new Date().toISOString(); S.ecrire(); }
+      $("#fil").innerHTML = fil(conv.messages);
+    };
+
+    /* Archiver range la conversation hors de la liste principale, sans rien effacer.
+       Le bouton n'existe qu'une fois le premier message envoyé. */
+    const rangement = (pb) => {
+      const conv = conversation(cle);
+      $("#rangement").innerHTML = conv && conv.messages.length
+        ? `<button type="button" class="k-btn quiet" id="archiver">${ic("archive")}${conv.archivee ? "Désarchiver la conversation" : "Archiver la conversation"}</button>${pb ? erreur(pb) : ""}` : "";
+    };
+    rangement();
+    $("#rangement").addEventListener("click", (e) => {
+      if (!e.target.closest("#archiver")) return;
+      const conv = conversation(cle);
+      if (!conv) return;
+      conv.archivee = !conv.archivee;
+      if (!S.ecrire()) {
+        conv.archivee = !conv.archivee;
+        rangement("Le changement n'a pas pu être enregistré sur cet appareil. Libère de l'espace, puis réessaie.");
+        $("#archiver").focus();
+        return;
+      }
+      if (conv.archivee) { toast("Conversation archivée"); location.hash = "#/messages"; return; }
+      toast("Conversation désarchivée");
+      rangement();
+      $("#archiver").focus();
+    });
 
     $("#f-msg").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1029,9 +1162,12 @@
       const nouvelle = !conv;
       if (nouvelle) { conv = { cle, voiture, reservationId: r ? r.id : null, messages: [] }; etat.conversations.push(conv); }
       conv.messages.push({ de: "moi", texte, date: new Date().toISOString() });
+      const dejaPrevu = conv.exempleLe;
+      if (!dejaPrevu) conv.exempleLe = new Date(Date.now() + DELAI_EXEMPLE).toISOString();
       delete etat.brouillonsMessages[cle];
       if (!S.ecrire()) {
         conv.messages.pop();
+        if (!dejaPrevu) delete conv.exempleLe;
         if (nouvelle) etat.conversations.pop();
         etat.brouillonsMessages[cle] = champ.value;
         montrer("Le message n'a pas pu être enregistré sur cet appareil. Libère de l'espace, puis réessaie.");
@@ -1041,6 +1177,8 @@
       champ.value = "";
       avertir();
       $("#fil").innerHTML = fil(conv.messages);
+      rangement();
+      programmerExemples();
       champ.focus();
     });
   }
@@ -1507,6 +1645,8 @@
     const moi = ++jeton;
     const c = chemin();
     mettreAJourStatuts();
+    surExemple = null;
+    livrerExemples();
     const onglet = ONGLETS[c[0] || ""];
     $$("[data-onglet]").forEach((a) => { if (a.dataset.onglet === onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     const d = document.getElementById("dialogue");
@@ -1554,6 +1694,7 @@
   pastille();
   reseau();
   rendre();
+  programmerExemples();
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* l'app marche aussi sans */ });
