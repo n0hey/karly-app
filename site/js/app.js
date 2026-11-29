@@ -29,6 +29,8 @@
   let liens = [];         // adresses d'images à libérer au prochain écran
   let navigue = false;    // devient vrai au premier changement d'écran
   let avisLieu = "";      // message affiché une fois au-dessus des résultats
+  let precedent = null;   // l'écran d'où on vient, pour y revenir après la connexion
+  let focusOnglet = false; // vrai quand on vient de changer d'onglet dans Locations
 
   /* ---------- petits outils ---------- */
   const $ = (s, r) => (r || document).querySelector(s);
@@ -775,35 +777,95 @@
       if (pbPrenom) { prenom.focus(); return; }
       if (pbEmail) { email.focus(); return; }
       etat.compte = { prenom: prenom.value.trim(), email: email.value.trim() };
+      etat.saisieCompte = null;
       sauver(); pastille(); surValide();
     });
   }
 
+  /* ================= CONNEXION ================= */
+  /* Sans compte, Locations et Messages n'ont rien à montrer : une phrase et un bouton pour se connecter. */
+  function vueConnexionRequise(titre, phrase, texte, suite) {
+    afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">${esc(titre)}</h1>
+      <div class="k-vide"><h2 class="t-3">${esc(phrase)}</h2>
+      <p class="muted">${esc(texte)}</p>
+      <a class="k-btn" href="#/connexion/${suite.map(encodeURIComponent).join("/")}">Se connecter</a></div></section>`);
+  }
+
+  /* Il n'y a pas encore de serveur : se connecter, c'est donner son prénom et son e-mail à cet appareil.
+     `suite` est l'écran à ouvrir une fois connecté (Locations, Messages ou une conversation). */
+  function vueConnexion(suite) {
+    const cible = suite[0] === "locations" || suite[0] === "messages" ? suite : [];
+    const adresse = "#/" + cible.map(encodeURIComponent).join("/");
+    if (etat.compte) { location.replace(adresse); return; }
+    const s = etat.saisieCompte || { prenom: "", email: "" };
+    afficher(`<section class="page etroit">
+      ${retour(adresse, cible[0] === "locations" ? "Retour aux locations" : cible[0] === "messages" ? "Retour aux messages" : "Retour aux voitures")}
+      <h1 class="t-1" id="titre" tabindex="-1">Connecte-toi</h1>
+      <p>Ton prénom et ton e-mail suffisent. Si tu n'as pas encore de compte, il est créé en même temps.</p>
+      ${formulaireCompte(s.prenom, s.email, "Se connecter")}
+      <p class="k-notice">${ic("info")}<span>La connexion par e-mail n'est pas encore active : aucun mot de passe n'est demandé et ces informations restent sur cet appareil.</span></p>
+    </section>`, true);
+    brancherCompte((prenom, email) => { etat.saisieCompte = { prenom, email }; sauver(); }, () => {
+      toast("Bonjour " + etat.compte.prenom);
+      /* Venu de l'écran qui demandait la connexion : on y retourne, sans laisser le formulaire dans l'historique. */
+      if (precedent === cible.join("/")) history.back(); else location.replace(adresse);
+    });
+  }
+
   /* ================= LOCATIONS ================= */
+  /* Trois onglets, chacun avec son adresse : le choix survit à un retour en arrière et à une mise en veille. */
+  const ONGLETS_LOCATIONS = [
+    ["en-cours", "En cours", (r) => r.statut === "en_cours"],
+    ["a-venir", "À venir", (r) => r.statut === "demandee" || r.statut === "confirmee"],
+    ["terminees", "Terminées", (r) => !ACTIVES.includes(r.statut)],
+  ];
+  const LOCATIONS_VIDES = {
+    "en-cours": ["Aucune location en cours", "Une location passe ici dès que l'état des lieux de départ est validé."],
+    "a-venir": ["Aucune location à venir", "Ta prochaine réservation s'affichera ici, avec l'heure et le lieu de prise en charge."],
+    "terminees": ["Aucune location terminée", "Ton historique s'affichera ici, avec le prix payé et les photos d'état des lieux."],
+  };
+  function ongletDe(r) { return ONGLETS_LOCATIONS.find((o) => o[2](r))[0]; }
+
   function carteLocation(r) {
-    return `<li><a class="k-car" href="#/location/${esc(r.id)}">${visuel(r.voiture, "pic")}
+    return `<li><a class="k-car loc" href="#/location/${esc(r.id)}">${visuel(r.voiture, "pic")}
       <span class="mid"><b class="nom">${esc(r.voiture.modele)}</b><span class="ou">${esc(quand(r.debut))} → ${esc(quand(r.fin))}</span>${badgeStatut(r.statut)}</span>
       <span class="price"><b>${chf(r.final ? r.final.total : r.prix.total)}</b><small>au total</small></span></a></li>`;
   }
-  function vueLocations() {
-    mettreAJourStatuts();
-    const tri = (a, b) => new Date(a.debut) - new Date(b.debut);
-    const groupes = [
-      ["En cours", etat.reservations.filter((r) => r.statut === "en_cours").sort(tri)],
-      ["À venir", etat.reservations.filter((r) => r.statut === "demandee" || r.statut === "confirmee").sort(tri)],
-      ["Passées", etat.reservations.filter((r) => !ACTIVES.includes(r.statut)).sort(tri).reverse()],
-    ].filter((g) => g[1].length);
-
-    if (!groupes.length) {
-      afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">Locations</h1>
-        <div class="k-vide"><span data-m="sleep"></span><h2 class="t-3">Aucune location pour l'instant</h2>
-        <p class="muted">Ta prochaine réservation s'affichera ici, avec l'heure et le lieu de prise en charge.</p>
-        <a class="k-btn" href="#/">Trouver une voiture</a></div></section>`);
+  function vueLocations(demande) {
+    if (!etat.compte) {
+      vueConnexionRequise("Locations", "Connecte-toi pour voir tes locations", "Tu y retrouves tes locations en cours, à venir et terminées.", ["locations"]);
       return;
     }
-    afficher(`<section class="page"><div class="entete"><h1 class="t-1" id="titre" tabindex="-1">Locations</h1>
-      <a class="k-btn quiet" href="#/">${ic("plus")}Nouvelle location</a></div>
-      ${groupes.map(([nom, liste]) => `<h2 class="t-3">${nom}</h2><ul class="liste">${liste.map(carteLocation).join("")}</ul>`).join("")}</section>`);
+    mettreAJourStatuts();
+    const tri = (a, b) => new Date(a.debut) - new Date(b.debut);
+    const groupes = ONGLETS_LOCATIONS.map(([id, nom, garde]) => ({ id, nom, liste: etat.reservations.filter(garde).sort(tri) }));
+    groupes[2].liste.reverse();
+    if (demande && !groupes.some((g) => g.id === demande)) { vueIntrouvable(); return; }
+    /* Sans onglet demandé : le premier qui contient une location, sinon « À venir ». */
+    const choisi = groupes.find((g) => g.id === demande) || groupes.find((g) => g.liste.length) || groupes[1];
+    const onglets = `<nav class="onglets" aria-label="Locations par statut">${groupes.map((g) => {
+      const n = g.liste.length;
+      return `<a href="#/locations/${g.id}"${g === choisi ? ' aria-current="page"' : ""}>${g.nom}${n ? ` <span class="n">${n}<span class="sr"> ${n > 1 ? "locations" : "location"}</span></span>` : ""}</a>`;
+    }).join("")}</nav>`;
+
+    if (choisi.liste.length) {
+      afficher(`<section class="page"><div class="entete"><h1 class="t-1" id="titre" tabindex="-1">Locations</h1>
+        <a class="k-btn quiet" href="#/">${ic("plus")}Nouvelle location</a></div>
+        ${onglets}
+        <h2 class="sr">${choisi.nom}</h2><ul class="liste">${choisi.liste.map(carteLocation).join("")}</ul></section>`);
+    } else {
+      const [titre, texte] = LOCATIONS_VIDES[choisi.id];
+      /* La mascotte dort quand aucune location n'est en cours. */
+      const endormie = !groupes[0].liste.length && (choisi.id === "en-cours" || (choisi.id === "a-venir" && !groupes[1].liste.length));
+      afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">Locations</h1>
+        ${onglets}
+        <div class="k-vide">${endormie ? `<span data-m="sleep"></span>` : ""}<h2 class="t-3">${titre}</h2>
+        <p class="muted">${texte}</p>
+        <a class="k-btn" href="#/">Trouver une voiture</a></div></section>`);
+    }
+    $$(".onglets a").forEach((a) => a.addEventListener("click", () => { focusOnglet = a.getAttribute("href") !== location.hash; }));
+    /* Après un changement d'onglet, le focus reste sur l'onglet choisi plutôt que de remonter au titre. */
+    if (focusOnglet) { focusOnglet = false; const a = $(".onglets [aria-current]"); if (a) a.focus({ preventScroll: true }); }
   }
 
   function etapesLocation(r) {
@@ -851,7 +913,7 @@
     const actifs = ACTIVES.includes(r.statut);
 
     afficher(`<section class="page etroit">
-      ${retour("#/locations", "Toutes les locations")}
+      ${retour("#/locations/" + ongletDe(r), "Toutes les locations")}
       <div class="tete-loc">${visuel(v, "pic")}<div><h1 class="t-1" id="titre" tabindex="-1">${esc(v.modele)}</h1>${badgeStatut(r.statut)}</div></div>
       ${actifs || r.statut === "terminee" ? etapesLocation(r) : ""}
       ${suite}
@@ -1152,6 +1214,10 @@
   }
 
   function vueMessages() {
+    if (!etat.compte) {
+      vueConnexionRequise("Messages", "Connecte-toi pour voir tes messages", "Tu y retrouves tes échanges avec les propriétaires.", ["messages"]);
+      return;
+    }
     const active = (c) => { const r = c.reservationId && reservation(c.reservationId); return r && ACTIVES.includes(r.statut) ? 1 : 0; };
     /* « Tous » ne montre pas les conversations archivées : elles ont leur propre filtre. */
     const ranger = () => {
@@ -1227,6 +1293,10 @@
   }
 
   async function vueConversation(moi, cle) {
+    if (!etat.compte) {
+      vueConnexionRequise("Messages", "Connecte-toi pour écrire au propriétaire", "Ta conversation se retrouve ensuite dans l'onglet Messages.", ["messages", cle]);
+      return;
+    }
     const c = conversation(cle);
     const r = cle.indexOf("l-") === 0 ? reservation(cle.slice(2)) : null;
     let voiture = r ? r.voiture : c ? c.voiture : null;
@@ -1796,7 +1866,8 @@
   }
 
   /* ================= navigation ================= */
-  function chemin() { return location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch (e) { return x; } }); }
+  function chemin() { return decouper(location.hash); }
+  function decouper(hash) { return hash.replace(/^#\/?/, "").split("/").filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch (e) { return x; } }); }
 
   function pastille() {
     const p = document.getElementById("pastille");
@@ -1810,7 +1881,7 @@
     mettreAJourStatuts();
     surExemple = null;
     livrerExemples();
-    const onglet = ONGLETS[c[0] || ""];
+    const onglet = ONGLETS[(c[0] === "connexion" ? c[1] : c[0]) || ""];
     $$("[data-onglet]").forEach((a) => { if (a.dataset.onglet === onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     const d = document.getElementById("dialogue");
     if (d && d.open) d.close("non");
@@ -1819,7 +1890,8 @@
     if (!c.length) vueRechercher(moi);
     else if (c[0] === "voiture" && c.length === 2) vueVoiture(moi, c[1]);
     else if (c[0] === "reserver" && c.length <= 3 && c[1]) vueReserver(moi, c[1], c[2]);
-    else if (c[0] === "locations" && c.length === 1) vueLocations();
+    else if (c[0] === "locations" && c.length <= 2) vueLocations(c[1]);
+    else if (c[0] === "connexion") vueConnexion(c.slice(1));
     else if (c[0] === "location" && c.length === 2) vueLocation(moi, c[1]);
     else if (c[0] === "location" && c.length === 4 && c[2] === "etat") vueEtat(moi, c[1], c[3]);
     else if (c[0] === "location" && c.length === 3 && c[2] === "aide") vueAide(c[1]);
@@ -1848,7 +1920,11 @@
   /* Un clic à côté du panneau le ferme ; un lien aussi, même s'il mène à l'écran déjà affiché. */
   menu.addEventListener("click", (e) => { if (e.target === menu || e.target.closest("a")) fermerMenu(); });
 
-  window.addEventListener("hashchange", () => { navigue = true; rendre(); });
+  window.addEventListener("hashchange", (e) => {
+    navigue = true;
+    try { precedent = decouper(new URL(e.oldURL).hash).join("/"); } catch (err) { precedent = null; }
+    rendre();
+  });
   window.addEventListener("online", reseau);
   window.addEventListener("offline", reseau);
   /* Une demande peut expirer pendant que l'écran reste ouvert. */
