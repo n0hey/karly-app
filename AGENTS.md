@@ -98,5 +98,6 @@ Elles viennent des reproches les plus fréquents faits aux apps du marché. Elle
 | `assets/logo/` | Mascottes retenues et pistes de logo écartées, en SVG |
 | `site/` | Maquette web de l'app : recherche, réservation, locations, messages, mise en location d'une voiture. Se lance avec la configuration `karly-docs`, à l'adresse `/site/` |
 | `pub/` | Publicité animée de 30 secondes, avec le son. Se lance avec la configuration `karly-docs`, à l'adresse `/pub/` |
+| `netlify.toml` | Publication sur Netlify : le dossier `site/` est mis en ligne à chaque push sur `main` |
 
 Documentation, messages de commit et textes de l'app sont en français.

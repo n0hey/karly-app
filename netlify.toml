@@ -1,0 +1,12 @@
+# Publication sur Netlify.
+# La maquette de l'app est faite de fichiers statiques : rien à construire,
+# Netlify publie le dossier site/ tel quel à chaque push sur main.
+[build]
+  publish = "site"
+  command = ""
+
+# Le service worker doit toujours être relu, pour que chaque mise à jour du site s'affiche.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
