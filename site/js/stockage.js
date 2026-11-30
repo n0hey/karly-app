@@ -11,7 +11,7 @@
   let memoire = null;
 
   function vide() {
-    return { recherche: {}, compte: null, saisieCompte: null, paiement: null, reservations: [], brouillon: null,
+    return { recherche: {}, compte: null, inscription: null, apresInscription: null, paiement: null, reservations: [], brouillon: null,
       conversations: [], brouillonsMessages: {}, filtreMessages: "tous", voitures: [] };
   }
 

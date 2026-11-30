@@ -90,8 +90,8 @@ Quatre étapes au plus, avec la progression affichée. Les étapes déjà faites
 - Le total se met à jour à chaque choix.
 
 **B2. Compte et vérification** (seulement la première fois)
-- Création du compte : Apple, Google ou e-mail.
-- Photo du permis et selfie.
+- Création du compte : l'inscription en étapes décrite ci-dessous (2.2 bis). Pendant une réservation, la question de l'usage n'est pas posée.
+- Photo du permis et selfie : demandés ici, au moment de réserver, jamais à l'inscription.
 - Le statut et le délai de vérification sont affichés.
 - Si la vérification échoue : la raison en une phrase et un contact humain.
 
@@ -107,12 +107,30 @@ Quatre étapes au plus, avec la progression affichée. Les étapes déjà faites
 - Où on en est et ce qui vient ensuite.
 - Pour une demande : un compte à rebours. Si le propriétaire ne répond pas à temps, la demande est annulée automatiquement, sans frais, et des voitures proches sont proposées.
 
+### 2.2 bis Inscription
+
+Une question par écran, avec la progression, l'étape (« Étape 2 sur 5 ») et un seul bouton. On peut s'arrêter et reprendre : ce qui est saisi est gardé.
+
+1. **E-mail et mot de passe** (8 caractères au minimum).
+2. **Confirmation de l'e-mail** par un code à 6 chiffres, avec « Recevoir un nouveau code ». Une fois l'e-mail confirmé, on ne revient plus sur ces deux étapes.
+3. **Prénom et nom.** Seul le prénom est visible par les autres membres.
+4. **Date de naissance.** Il faut avoir 18 ans. Elle reste privée.
+5. **Usage** : louer une voiture, mettre ma voiture en location, ou les deux. Rien n'est coché d'avance.
+
+Aucun document n'est demandé à l'inscription. Le permis de conduire et la pièce d'identité sont demandés avant la première location, le permis de circulation avant la mise en ligne d'une voiture.
+
+Qui choisit de mettre sa voiture en location (ou « les deux ») arrive directement sur la première étape de la mise en ligne, avec le bouton « Passer cette étape ». S'il passe sans avoir rien écrit, aucune annonce vide n'est gardée.
+
+À chaque étape validée, une petite voiture bleu nuit traverse le bouton de gauche à droite et laisse une coche verte, puis l'étape suivante s'ouvre. Si la personne a demandé moins de mouvement, la coche s'affiche sans trajet. L'animation ne joue jamais sur une erreur.
+
+Dans la maquette, il n'y a pas de serveur : aucun e-mail n'est envoyé (un code d'exemple est affiché), le mot de passe n'est pas enregistré et on ne peut pas se connecter à un compte existant.
+
 ### 2.3 Locations
 
 **L1. Liste**
 - En haut à droite : le bouton **« + Nouvelle location »**, qui ouvre la recherche.
 - Trois onglets, chacun avec le nombre de locations qu'il contient : En cours, À venir, Terminées. Les demandes en attente sont dans À venir, avec leur compte à rebours. Les locations annulées et les demandes expirées sont dans Terminées. L'onglet ouvert par défaut est le premier qui contient une location.
-- Sans compte : une phrase et le bouton « Se connecter ». Une fois connectée, la personne arrive sur ses locations.
+- Sans compte : une phrase et le bouton « Créer mon compte » (« Reprendre mon inscription » si elle est commencée). Une fois le compte créé, la personne arrive sur ses locations. L'app finale proposera aussi « Se connecter » ; la maquette ne le fait pas, faute de serveur.
 - Un propriétaire voit un sélecteur « Je loue / Ma voiture » pour retrouver aussi les locations de ses voitures.
 - Onglet vide : une phrase qui dit ce qui s'y affichera, avec le bouton « Trouver une voiture ».
 
@@ -163,7 +181,7 @@ Quatre étapes au plus, avec la progression affichée. Les étapes déjà faites
 - Trois filtres : **Tous** (sans les archivées), **Non lus**, **Archivés**. Le filtre choisi est gardé d'une visite à l'autre.
 - Une conversation est non lue tant qu'on ne l'a pas ouverte après la dernière réponse de l'autre personne.
 - Quand il n'y a rien à lire, deux voitures animées se répondent par bulles.
-- Sans compte : une phrase et le bouton « Se connecter », y compris quand on veut écrire à un propriétaire depuis la fiche d'une voiture. Liste vide : le bouton « Trouver une voiture ».
+- Sans compte : une phrase et le bouton « Créer mon compte », y compris quand on veut écrire à un propriétaire depuis la fiche d'une voiture. Liste vide : le bouton « Trouver une voiture ».
 
 **M2. Conversation**
 - En haut, un lien vers la location.
@@ -192,7 +210,7 @@ Une conversation s'ouvre aussi depuis la fiche voiture (« Poser une question »
 5. Le prix : un prix suggéré, modifiable, avec à côté le gain net.
 6. Le mode de réservation (immédiate ou sur demande), le délai de prévenance, la durée minimum et maximum.
 7. Les règles : âge minimum, kilomètres inclus, animaux, étranger.
-8. La vérification du propriétaire : identité, carte grise, IBAN. Pour une entreprise : raison sociale, numéro IDE, TVA.
+8. La vérification du propriétaire : identité, permis de circulation, IBAN. Pour une entreprise : raison sociale, numéro IDE, TVA.
 9. L'aperçu de l'annonce telle que les locataires la verront, puis « Publier ma voiture ».
 
 **A3. Après la première voiture : l'onglet devient un tableau de bord**, avec quatre sections :
@@ -217,7 +235,9 @@ Côté propriétaire, une location terminée propose **« Déclarer un frais ou 
 
 ### 2.6 Profil (pastille en haut à droite)
 
-- Le profil public : photo, prénom, avis.
+- Le profil public : photo, prénom, avis. Le nom et la date de naissance restent privés.
+- L'usage choisi à l'inscription (louer, mettre sa voiture en location, les deux), modifiable.
+- Ce qui se complète plus tard : permis de conduire et pièce d'identité avant la première location, permis de circulation avant la mise en ligne d'une voiture.
 - Le statut de vérification du permis et de l'identité.
 - Les moyens de paiement et les notifications.
 - Comment ça marche, l'aide, les conditions.
