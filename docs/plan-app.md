@@ -123,14 +123,22 @@ Qui choisit de mettre sa voiture en location (ou « les deux ») arrive directem
 
 À chaque étape validée, une petite voiture bleu nuit traverse le bouton de gauche à droite et laisse une coche verte, puis l'étape suivante s'ouvre. Si la personne a demandé moins de mouvement, la coche s'affiche sans trajet. L'animation ne joue jamais sur une erreur.
 
-Dans la maquette, il n'y a pas de serveur : aucun e-mail n'est envoyé (un code d'exemple est affiché), le mot de passe n'est pas enregistré et on ne peut pas se connecter à un compte existant.
+Le compte est créé sur le serveur (Supabase, voir [serveur.md](serveur.md)) : c'est lui qui envoie le code par e-mail et qui garde le mot de passe, jamais enregistré sur l'appareil. Si l'adresse a déjà un compte, l'écran le dit et propose de se connecter.
+
+### 2.2 ter Connexion
+
+- **Se connecter** : e-mail et mot de passe. On y arrive par « J'ai déjà un compte » (Locations, Messages), « Me connecter » (profil, première étape de l'inscription).
+- Un compte dont l'e-mail n'a jamais été confirmé reçoit un nouveau code et reprend l'inscription à l'étape du code. Un compte dont l'inscription n'est pas finie la reprend au prénom.
+- **Mot de passe oublié**, en deux écrans : l'e-mail, puis le code à 6 chiffres reçu et le nouveau mot de passe. L'écran ne dit jamais si un compte existe pour une adresse.
+- **Me déconnecter** et **Supprimer mon compte** sont dans le profil, chacun avec une question de confirmation.
+- Tant que les locations, les messages et les voitures ne sont pas sur le serveur, ils restent sur l'appareil : on les retrouve en se reconnectant, et ils sont effacés si un autre membre se connecte sur le même appareil.
 
 ### 2.3 Locations
 
 **L1. Liste**
 - En haut à droite : le bouton **« + Nouvelle location »**, qui ouvre la recherche.
 - Trois onglets, chacun avec le nombre de locations qu'il contient : En cours, À venir, Terminées. Les demandes en attente sont dans À venir, avec leur compte à rebours. Les locations annulées et les demandes expirées sont dans Terminées. L'onglet ouvert par défaut est le premier qui contient une location.
-- Sans compte : une phrase et le bouton « Créer mon compte » (« Reprendre mon inscription » si elle est commencée). Une fois le compte créé, la personne arrive sur ses locations. L'app finale proposera aussi « Se connecter » ; la maquette ne le fait pas, faute de serveur.
+- Sans compte : une phrase et le bouton « Créer mon compte » (« Reprendre mon inscription » si elle est commencée). Une fois le compte créé, la personne arrive sur ses locations. Le lien « J'ai déjà un compte » mène à la connexion.
 - Un propriétaire voit un sélecteur « Je loue / Ma voiture » pour retrouver aussi les locations de ses voitures.
 - Onglet vide : une phrase qui dit ce qui s'y affichera, avec le bouton « Trouver une voiture ».
 

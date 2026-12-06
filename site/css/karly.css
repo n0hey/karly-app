@@ -82,6 +82,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .k-btn.danger{background:var(--color-surface);color:var(--color-err);box-shadow:inset 0 0 0 var(--line-w) var(--color-err)}
 .k-btn.danger:hover{background:var(--color-err-bg)}
 .k-btn.block{width:100%}
+/* Le serveur répond : le bouton attend, il ne se clique pas deux fois. */
+.k-btn[aria-busy=true],.k-link[aria-busy=true]{opacity:.55;cursor:progress}
 .k-btn svg{width:20px;height:20px;flex:none}
 /* Le bouton qui valide une étape : une petite voiture le traverse de gauche à droite et laisse une coche derrière elle.
    La trace dépasse le bouton de la largeur de la voiture, pour que celle-ci entre et sorte entièrement. */
