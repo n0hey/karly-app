@@ -21,22 +21,42 @@ La base contient déjà les tables pour la suite (`voitures`, `conversations`, `
 | `site/js/vendor/supabase.js` | La bibliothèque supabase-js (version 2.119.2, licence MIT), copiée dans le dépôt pour que le site se charge sans dépendre d'un autre serveur. |
 | `site/js/serveur.js` | Tout ce que l'app demande au serveur : inscrire, confirmer le code, connecter, déconnecter, mot de passe oublié, lire et enregistrer le profil, supprimer le compte. Chaque demande répond par un résultat ou par un code d'erreur court, traduit en phrase dans `app.js`. |
 
-## Réglages à faire dans le tableau de bord Supabase
+## Réglages des e-mails dans Supabase
 
-Ces réglages ne peuvent pas être faits depuis le dépôt. Sans eux, l'inscription ne marche que pour les adresses de l'équipe.
+État au 6 décembre 2026.
 
-1. **Mettre le code dans les e-mails.** Authentication → Emails → Templates. Par défaut, Supabase envoie un lien ; l'app attend un code à 6 chiffres. Dans « Confirm signup » et dans « Reset password », remplacer le contenu par un texte qui contient `{{ .Token }}`, par exemple :
+**Fait**
+- La longueur du code est de 6 chiffres (elle était de 8, l'app en attend 6).
+- Le mot de passe demande 8 caractères au minimum côté serveur aussi, comme dans l'app.
+
+**À faire, dans cet ordre**
+
+1. **Brancher un service d'envoi d'e-mails (SMTP).** Authentication → Emails → SMTP Settings. Le service fourni par défaut n'écrit qu'aux adresses des membres de l'équipe du projet, se limite à 2 e-mails par heure, et l'offre gratuite interdit de modifier les modèles d'e-mail tant qu'il est utilisé. Pour toute autre adresse, l'app affiche « Karly ne peut pas encore envoyer d'e-mail à cette adresse ».
+2. **Mettre le code dans les e-mails**, une fois le SMTP branché. Authentication → Emails → Templates. Par défaut, Supabase envoie un lien ; l'app attend un code à 6 chiffres. Les deux modèles à changer :
+
+   « Confirm signup », objet « Ton code de confirmation Karly » :
 
    ```html
    <h2>Ton code Karly</h2>
-   <p>Écris ce code dans l'app pour continuer :</p>
-   <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
-   <p>Si tu n'as rien demandé, ignore cet e-mail.</p>
+
+   <p>Écris ce code dans l'app pour confirmer ton adresse e-mail :</p>
+   <p style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:24px 0">{{ .Token }}</p>
+
+   <p>Il est valable une heure. Si tu n'as pas créé de compte Karly, ignore cet e-mail.</p>
    ```
 
-2. **Brancher un vrai service d'envoi d'e-mails (SMTP).** Authentication → Emails → SMTP Settings. Le service d'envoi fourni par défaut n'écrit qu'aux adresses des membres de l'équipe du projet et se limite à quelques e-mails par heure. Pour toute autre adresse, l'app affiche « Karly ne peut pas encore envoyer d'e-mail à cette adresse ».
-3. **Vérifier la longueur du code** : Authentication → Sign In / Providers → Email → « Email OTP Length » doit valoir 6.
-4. **Conseillé** : activer la protection contre les mots de passe compromis (Authentication → Sign In / Providers → Email).
+   « Reset password », objet « Ton code Karly pour changer de mot de passe » :
+
+   ```html
+   <h2>Ton code Karly</h2>
+
+   <p>Écris ce code dans l'app pour choisir un nouveau mot de passe :</p>
+   <p style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:24px 0">{{ .Token }}</p>
+
+   <p>Il est valable une heure. Si tu n'as rien demandé, ignore cet e-mail : ton mot de passe ne change pas.</p>
+   ```
+
+3. **Conseillé** : activer la protection contre les mots de passe compromis (Authentication → Sign In / Providers → Email).
 
 À savoir : sur l'offre gratuite, un projet sans activité pendant une semaine est mis en pause. Il faut alors le relancer depuis le tableau de bord, sinon l'app répond « Quelque chose n'a pas marché de notre côté ».
 
