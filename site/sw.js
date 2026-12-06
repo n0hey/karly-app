@@ -1,10 +1,10 @@
 /* Karly · garde l'app utilisable sans réseau.
    Le réseau passe toujours d'abord : on ne sert la copie gardée que s'il ne répond pas.
    Ainsi une mise à jour du site s'affiche dès la visite suivante. */
-const CACHE = "karly-v4";
+const CACHE = "karly-v5";
 const BASE = [
   "./", "./css/karly.css", "./css/app.css",
-  "./js/mascotte.js", "./js/prix.js", "./js/lieux.js", "./js/stockage.js", "./js/app.js",
+  "./js/mascotte.js", "./js/prix.js", "./js/lieux.js", "./js/stockage.js", "./js/vendor/supabase.js", "./js/config.js", "./js/serveur.js", "./js/app.js",
   "./donnees/voitures.json", "./donnees/lieux.json", "./donnees/credits.json", "./img/karly-de-face.svg", "./img/icone.svg",
   "./img/icone-192.png", "./manifest.webmanifest",
 ];

@@ -38,6 +38,7 @@
 
   /* mouvement */
   --ease:cubic-bezier(.25,.6,.2,1); --dur:.22s;
+  --dur-trajet:.7s; --ease-trajet:cubic-bezier(.45,0,.2,1);
 }
 
 *{box-sizing:border-box;margin:0;padding:0}
@@ -81,7 +82,20 @@ button,input,select,textarea{font:inherit;color:inherit}
 .k-btn.danger{background:var(--color-surface);color:var(--color-err);box-shadow:inset 0 0 0 var(--line-w) var(--color-err)}
 .k-btn.danger:hover{background:var(--color-err-bg)}
 .k-btn.block{width:100%}
+/* Le serveur répond : le bouton attend, il ne se clique pas deux fois. */
+.k-btn[aria-busy=true],.k-link[aria-busy=true]{opacity:.55;cursor:progress}
 .k-btn svg{width:20px;height:20px;flex:none}
+/* Le bouton qui valide une étape : une petite voiture le traverse de gauche à droite et laisse une coche derrière elle.
+   La trace dépasse le bouton de la largeur de la voiture, pour que celle-ci entre et sorte entièrement. */
+.k-btn.va{position:relative;overflow:hidden;pointer-events:none;--auto:var(--tap);animation:va-fond .01s linear var(--dur-trajet) forwards}
+.va-trace{position:absolute;top:0;bottom:0;left:calc(-1 * var(--auto));width:calc(100% + var(--auto));background:var(--color-ok-bg);transform:translateX(-100%);animation:va-trace var(--dur-trajet) var(--ease-trajet) forwards}
+.k-btn .va-auto{position:absolute;left:100%;top:50%;width:var(--auto);height:calc(var(--auto) * .7);margin:calc(var(--auto) * -.35) 0 0 calc(var(--auto) * -.5);max-width:none;color:var(--color-navy);animation:va-cahot .18s ease-in-out infinite alternate}
+.va-coche{position:absolute;inset:0;display:grid;place-items:center;color:var(--color-ok);opacity:0;transform:scale(.4);animation:va-coche .32s var(--ease) calc(var(--dur-trajet) * .55) forwards}
+.k-btn .va-coche svg{width:28px;height:28px;stroke-width:2.6}
+@keyframes va-fond{to{background:var(--color-ok-bg)}}
+@keyframes va-trace{to{transform:translateX(var(--auto))}}
+@keyframes va-cahot{to{transform:translateY(-1.5px)}}
+@keyframes va-coche{60%{opacity:1;transform:scale(1.15)}100%{opacity:1;transform:scale(1)}}
 .k-link{font-weight:600;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:var(--tap);background:none;border:0;cursor:pointer;text-decoration:underline}
 
 /* ---------- champs ---------- */
@@ -182,4 +196,8 @@ span.k-chip{cursor:default;min-height:36px}
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;scroll-behavior:auto!important}
   .m *,.k-skel *{animation:none!important}
+  .k-btn.va{animation:none;background:var(--color-ok-bg)}
+  .va-trace{animation:none;transform:translateX(var(--auto))}
+  .k-btn .va-auto{display:none}
+  .va-coche{animation:none;opacity:1;transform:none}
 }

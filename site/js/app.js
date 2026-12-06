@@ -1,6 +1,7 @@
 /* Karly · l'app.
    Une seule page, des écrans choisis par l'adresse (#/voiture/fiat-500, #/locations…).
-   Pas encore de serveur : les voitures viennent de donnees/voitures.json, le reste vit sur l'appareil. */
+   Le compte et le profil sont enregistrés sur le serveur (js/serveur.js). Les voitures viennent encore de
+   donnees/voitures.json ; les locations, les messages et les voitures mises en location vivent sur l'appareil. */
 (function () {
   "use strict";
 
@@ -9,6 +10,8 @@
   const M = window.KarlyMascotte;
   const S = window.KarlyStockage;
   const etat = S.lire();
+  /* Si le fichier du serveur n'a pas pu être chargé, chaque demande échoue proprement au lieu de planter. */
+  const K = window.KarlyServeur || new Proxy({}, { get: (o, nom) => nom === "pret" ? () => false : nom === "surDeconnexion" ? () => {} : () => Promise.resolve({ erreur: "indisponible" }) });
 
   const HEURE = 3600000;
   const RAYONS = [5, 10, 25, 50, 100, 200];   // en kilomètres, autour du lieu cherché
@@ -29,7 +32,9 @@
   let liens = [];         // adresses d'images à libérer au prochain écran
   let navigue = false;    // devient vrai au premier changement d'écran
   let avisLieu = "";      // message affiché une fois au-dessus des résultats
-  let precedent = null;   // l'écran d'où on vient, pour y revenir après la connexion
+  let motDePasse = "";    // gardé en mémoire le temps de l'envoyer au serveur, jamais enregistré sur l'appareil
+  let fluxMotDePasse = ""; // l'écran pour lequel il a été écrit : il ne passe pas d'un parcours à l'autre
+  let codeAccepte = false; // mot de passe oublié : le code a été accepté, il ne sert pas deux fois
   let focusOnglet = false; // vrai quand on vient de changer d'onglet dans Locations
 
   /* ---------- petits outils ---------- */
@@ -242,6 +247,161 @@
       $$("button", d).forEach((b) => b.addEventListener("click", () => d.close(b.value)));
       d.showModal();
     });
+  }
+
+  /* Une étape est validée : une petite voiture traverse le bouton et laisse une coche, puis `puis` est appelé.
+     Le dessin est dans css/karly.css. Si la personne a demandé moins de mouvement, la coche s'affiche sans trajet. */
+  const CALME = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function partir(bouton, puis) {
+    const moi = jeton;
+    bouton.classList.add("va");
+    bouton.setAttribute("aria-disabled", "true");
+    bouton.insertAdjacentHTML("beforeend", `<span class="va-trace" aria-hidden="true"><svg class="va-auto" focusable="false"><use href="#car"/></svg></span><span class="va-coche" aria-hidden="true">${ic("check")}</span>`);
+    setTimeout(() => { if (moi === jeton) puis(); }, CALME && CALME.matches ? 450 : 950);
+  }
+
+  /* Affiche les erreurs sous leurs champs et place le curseur sur le premier. Renvoie true s'il n'y en a aucune. */
+  function montrerErreurs(erreurs, champs) {
+    let premier = null, ok = true;
+    champs.forEach((nom) => {
+      const pb = erreurs[nom] || "";
+      const bloc = $("#c-" + nom), el = $("#" + nom), zone = $("#e-" + nom);
+      if (zone) zone.innerHTML = pb ? erreur(pb) : "";
+      if (bloc) bloc.classList.toggle("err", !!pb);
+      if (el) el.setAttribute("aria-invalid", !!pb);
+      if (pb) { ok = false; if (!premier) premier = el || (bloc && $("input,select", bloc)); }
+    });
+    if (premier) premier.focus();
+    return ok;
+  }
+
+  /* Un champ qu'on corrige perd son message d'erreur tout de suite. */
+  function effacerErreur(nom) {
+    const zone = $("#e-" + nom), bloc = $("#c-" + nom), el = $("#" + nom);
+    if (zone) zone.innerHTML = "";
+    if (bloc) bloc.classList.remove("err");
+    if (el) el.removeAttribute("aria-invalid");
+  }
+
+  /* ---------- serveur ---------- */
+  /* La phrase à afficher quand le serveur refuse ou ne répond pas. Les codes viennent de js/serveur.js. */
+  const PHRASES_SERVEUR = {
+    trop: "Trop d'essais en peu de temps. Attends une minute, puis réessaie.",
+    "mdp-faible": "Ce mot de passe est trop simple. Choisis-en un plus long ou moins courant.",
+    "email-invalide": "Cette adresse e-mail n'est pas acceptée. Vérifie-la, ou utilise une autre adresse.",
+    "email-refuse": "Karly ne peut pas encore envoyer d'e-mail à cette adresse : l'inscription n'est pas encore ouverte à tout le monde.",
+    existe: "Un compte existe déjà avec cette adresse.",
+    code: "Ce code ne correspond pas ou n'est plus valable. Vérifie les 6 chiffres, ou demande un nouveau code.",
+    identifiants: "L'e-mail ou le mot de passe ne correspond pas.",
+    ferme: "Les inscriptions sont fermées pour l'instant.",
+    age: "Il faut avoir 18 ans pour créer un compte.",
+    session: "Ta session s'est fermée. Connecte-toi pour continuer.",
+  };
+  function phraseServeur(code) {
+    if (code === "reseau") return navigator.onLine === false
+      ? "Tu es hors ligne. Ce que tu as écrit est gardé : réessaie quand le réseau sera là."
+      : "Le serveur ne répond pas. Vérifie ta connexion, puis réessaie.";
+    return PHRASES_SERVEUR[code] || "Quelque chose n'a pas marché de notre côté. Réessaie dans un instant.";
+  }
+  /* Pendant que le serveur répond, le bouton montre qu'il attend. */
+  function occuper(bouton, oui) {
+    if (!bouton) return;
+    ["aria-disabled", "aria-busy"].forEach((a) => { if (oui) bouton.setAttribute(a, "true"); else bouton.removeAttribute(a); });
+  }
+  function avisLien(texte, href, libelle) {
+    return `<p class="k-notice warn" role="alert">${ic("alert")}<span>${esc(texte)} <a href="${esc(href)}">${esc(libelle)}</a></span></p>`;
+  }
+  function champMotDePasse(libelle, auto, aide) {
+    return `<div class="k-field" id="c-mdp"><label class="k-legend" for="mdp">${libelle}</label>
+      <div class="avec-bouton"><input id="mdp" type="password" autocomplete="${auto}" maxlength="72" aria-describedby="e-mdp${aide ? " a-mdp" : ""}"><button type="button" class="k-link" id="voir" aria-label="Afficher le mot de passe">Afficher</button></div>
+      <span id="e-mdp"></span>${aide ? `<small id="a-mdp">${aide}</small>` : ""}</div>`;
+  }
+  function brancherMotDePasse(flux) {
+    const mdp = $("#mdp"), voir = $("#voir");
+    if (fluxMotDePasse !== flux) { motDePasse = ""; fluxMotDePasse = flux; }
+    mdp.value = motDePasse;
+    mdp.addEventListener("input", () => { motDePasse = mdp.value; effacerErreur("mdp"); });
+    voir.addEventListener("click", () => {
+      const cache = mdp.type === "password";
+      mdp.type = cache ? "text" : "password";
+      voir.textContent = cache ? "Masquer" : "Afficher";
+      voir.setAttribute("aria-label", (cache ? "Masquer" : "Afficher") + " le mot de passe");
+    });
+    return mdp;
+  }
+
+  /* Le membre connecté devient le compte de cet appareil.
+     Ce que l'appareil gardait pour un autre membre (locations, messages, voitures, photos) est effacé. */
+  async function adopter(p) {
+    if (etat.dernierMembre && etat.dernierMembre !== p.id) {
+      Object.assign(etat, { reservations: [], conversations: [], brouillonsMessages: {}, voitures: [], paiement: null, apresInscription: null });
+      try { await S.supprimerPhotos(""); } catch (e) { /* aucune photo à effacer */ }
+    }
+    etat.dernierMembre = p.id;
+    etat.compte = { id: p.id, prenom: p.prenom, nom: p.nom, email: p.email, naissance: p.naissance, usage: p.usage };
+    etat.inscription = null;
+    delete etat.connexion;
+    motDePasse = "";
+    sauver(); pastille();
+  }
+  /* La session est fermée : l'appareil n'affiche plus le compte. Renvoie true si quelque chose a changé. */
+  function oublierCompte() {
+    const c = etat.compte, i = etat.inscription;
+    let change = !!c;
+    etat.compte = null;
+    if (c && !c.id) {
+      /* Un compte créé avant l'arrivée du serveur n'existait que sur cet appareil : ce qui était écrit sert à créer le vrai compte. */
+      const [a, m, j] = String(c.naissance || "").split("-").map(Number);
+      etat.inscription = { email: c.email || "", prenom: c.prenom || "", nom: c.nom || "", annee: a || "", mois: m || "", jour: j || "", usage: c.usage || "" };
+    } else if (i && (i.emailConfirme || "acces" in i)) {
+      /* Sans session, l'e-mail n'est plus tenu pour confirmé : il faudra se connecter. */
+      i.emailConfirme = false; i.envoyeA = "";
+      delete i.acces; delete i.code; delete i.emailCode;
+      change = true;
+    }
+    if (change) { sauver(); pastille(); }
+    return change;
+  }
+  /* Le compte existe mais son inscription n'est pas finie : on la reprend au prénom, avec ce qui est déjà connu. */
+  function reprendreInscription(p) {
+    const i = etat.inscription && etat.inscription.email === p.email ? etat.inscription : {};
+    const [a, m, j] = String(p.naissance || "").split("-").map(Number);
+    etat.compte = null;
+    etat.inscription = { email: p.email, envoyeA: p.email, emailConfirme: true,
+      prenom: i.prenom || p.prenom, nom: i.nom || p.nom, annee: i.annee || a || "", mois: i.mois || m || "", jour: i.jour || j || "", usage: i.usage || p.usage };
+    sauver(); pastille();
+  }
+  /* Une session vient de s'ouvrir : on lit le profil, puis on ouvre l'écran attendu. Renvoie un code d'erreur, ou "". */
+  async function entrer(suite, moi, salut) {
+    const r = await K.lireProfil();
+    if (r.erreur) return r.erreur;
+    if (r.profil.complet) {
+      await adopter(r.profil);
+      if (moi === jeton) { toast(salut || "Bonjour " + r.profil.prenom); location.replace(apresInscription(suite)); }
+    } else {
+      reprendreInscription(r.profil);
+      if (moi === jeton) location.replace("#/inscription/nom" + queue(suite));
+    }
+    return "";
+  }
+  /* Au démarrage : ce que l'appareil affiche doit correspondre à la session. Sans réseau, on ne change rien. */
+  async function synchroniser() {
+    if (!K.pret()) return;
+    const s = await K.session();
+    if (s.erreur) return;
+    if (!s.membre) { if (oublierCompte()) rendre(); return; }
+    const r = await K.lireProfil();
+    if (r.erreur) return;
+    const p = r.profil, c = etat.compte;
+    if (p.complet) {
+      if (c && c.id === p.id && ["prenom", "nom", "email", "naissance", "usage"].every((x) => c[x] === p[x])) return;
+      await adopter(p);
+    } else {
+      const i = etat.inscription;
+      if (!c && i && i.emailConfirme && i.email === p.email) return;
+      reprendreInscription(p);
+    }
+    rendre();
   }
 
   function lignesPrix(prix) {
@@ -604,7 +764,7 @@
   function brouillonPour(v) {
     let b = etat.brouillon;
     if (!b || b.voitureId !== v.id) {
-      b = etat.brouillon = { voitureId: v.id, protection: null, conducteur: false, prenom: "", email: "", moyen: null, etapes: null };
+      b = etat.brouillon = { voitureId: v.id, protection: null, conducteur: false, moyen: null, etapes: null };
     }
     if (!b.etapes) b.etapes = ["options"].concat(etat.compte ? [] : ["compte"], etat.paiement ? [] : ["paiement"], ["recap"]);
     return b;
@@ -627,6 +787,16 @@
     if (v.aMoi || P.erreurDates(r.debut, r.fin) || chevauche(v.id, r.debut, r.fin)) { location.replace("#/voiture/" + encodeURIComponent(v.id)); return; }
 
     const b = brouillonPour(v);
+    /* Le compte se crée dans l'inscription. Une fois qu'il existe, l'étape disparaît de la réservation. */
+    if (b.etapes.includes("compte")) {
+      if (etat.compte) {
+        const apres = b.etapes[b.etapes.indexOf("compte") + 1];
+        b.etapes = b.etapes.filter((e) => e !== "compte"); sauver();
+        if (etape === "compte") { location.replace("#/reserver/" + encodeURIComponent(v.id) + "/" + apres); return; }
+      } else if (etape === "compte" && b.protection) {
+        location.replace("#/inscription/compte/reserver/" + encodeURIComponent(v.id) + "/compte"); return;
+      }
+    }
     if (!etape || !b.etapes.includes(etape)) { location.replace("#/reserver/" + encodeURIComponent(v.id) + "/" + b.etapes[0]); return; }
     /* On ne saute pas une étape qui n'est pas remplie. */
     const manque = b.etapes.slice(0, b.etapes.indexOf(etape)).find((e) =>
@@ -669,16 +839,6 @@
         suivant();
       });
       total();
-      return;
-    }
-
-    if (etape === "compte") {
-      afficher(`<section class="page etroit">${tete}
-        <h1 class="t-1" id="titre" tabindex="-1">Crée ton compte</h1>
-        <p>Il sert à retrouver tes locations. Tu ne le remplis qu'une fois.</p>
-        ${formulaireCompte(b.prenom || (etat.compte ? etat.compte.prenom : ""), b.email || (etat.compte ? etat.compte.email : ""), b.etapes.includes("paiement") ? "Continuer vers le paiement" : "Continuer vers le récapitulatif")}
-        <p class="k-notice">${ic("info")}<span>Ces informations restent sur cet appareil. La vérification du permis n'est pas encore active.</span></p></section>`, true);
-      brancherCompte((prenom, email) => { b.prenom = prenom; b.email = email; sauver(); }, () => { suivant(); });
       return;
     }
 
@@ -752,63 +912,394 @@
     });
   }
 
-  /* ---------- formulaire de compte (réservation et profil) ---------- */
-  function formulaireCompte(prenom, email, bouton) {
-    return `<form id="f-compte" novalidate>
-      <label class="k-field" id="c-prenom"><span>Prénom</span><input id="prenom" autocomplete="given-name" maxlength="40" value="${esc(prenom)}" aria-describedby="e-prenom"><span id="e-prenom"></span></label>
-      <label class="k-field" id="c-email"><span>E-mail</span><input id="email" type="email" inputmode="email" autocomplete="email" maxlength="120" value="${esc(email)}" aria-describedby="e-email"><span id="e-email"></span></label>
-      <button class="k-btn block">${esc(bouton)}</button></form>`;
+  /* ================= INSCRIPTION ================= */
+  /* Cinq étapes courtes : e-mail et mot de passe, confirmation de l'e-mail, nom, date de naissance, usage.
+     Le permis et les autres documents ne sont pas demandés ici : ils le seront au moment de louer
+     ou de mettre une voiture en location.
+     Le compte est créé sur le serveur : il envoie le code de confirmation par e-mail et garde le mot de passe,
+     qui n'est jamais enregistré sur l'appareil. L'adresse porte l'étape, puis l'écran à ouvrir une fois
+     le compte créé : #/inscription/nom/locations/a-venir. */
+  const ETAPES_INSCRIPTION = ["compte", "code", "nom", "naissance", "usage"];
+  const ICONES_INSCRIPTION = { compte: "mail", code: "shield", nom: "user", naissance: "cal", usage: "key" };
+  const USAGES = [
+    ["louer", "Louer une voiture", "Pour un trajet, un week-end ou des vacances."],
+    ["proposer", "Mettre ma voiture en location", "Je la propose les jours où je ne m'en sers pas."],
+    ["les-deux", "Les deux", "Je loue des voitures et je propose la mienne."],
+  ];
+  const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+  const AGE_COMPTE = 18;
+  const MDP_MIN = 8;
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const fmtDate = new Intl.DateTimeFormat("fr-CH", { day: "numeric", month: "long", year: "numeric" });
+
+  /* La date choisie dans les trois listes, ou null si elle est incomplète ou n'existe pas (31 février). */
+  function dateNaissance(i) {
+    const j = Number(i.jour), m = Number(i.mois), a = Number(i.annee);
+    if (!j || !m || !a) return null;
+    const d = new Date(a, m - 1, j);
+    return d.getFullYear() === a && d.getMonth() === m - 1 && d.getDate() === j ? d : null;
   }
-  function brancherCompte(surSaisie, surValide) {
-    const prenom = $("#prenom"), email = $("#email");
-    const saisie = () => surSaisie(prenom.value, email.value);
-    prenom.addEventListener("input", saisie);
-    email.addEventListener("input", saisie);
-    $("#f-compte").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const pbPrenom = prenom.value.trim() ? "" : "Écris ton prénom.";
-      const pbEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim()) ? "" : "Cette adresse e-mail est incomplète. Exemple : prenom@exemple.ch";
-      $("#e-prenom").innerHTML = pbPrenom ? erreur(pbPrenom) : "";
-      $("#e-email").innerHTML = pbEmail ? erreur(pbEmail) : "";
-      $("#c-prenom").classList.toggle("err", !!pbPrenom);
-      $("#c-email").classList.toggle("err", !!pbEmail);
-      prenom.setAttribute("aria-invalid", !!pbPrenom);
-      email.setAttribute("aria-invalid", !!pbEmail);
-      if (pbPrenom) { prenom.focus(); return; }
-      if (pbEmail) { email.focus(); return; }
-      etat.compte = { prenom: prenom.value.trim(), email: email.value.trim() };
-      etat.saisieCompte = null;
-      sauver(); pastille(); surValide();
-    });
+  function majeurLe(d) { return new Date(d.getFullYear() + AGE_COMPTE, d.getMonth(), d.getDate()); }
+
+  /* Ce qui manque à une étape de l'inscription : un message par champ. */
+  function erreursInscription(i, etape) {
+    const e = {};
+    if (etape === "compte") {
+      if (!EMAIL.test(String(i.email || "").trim())) e.email = "Cette adresse e-mail est incomplète. Exemple : prenom@exemple.ch";
+      if (motDePasse.length < MDP_MIN) e.mdp = "Choisis un mot de passe d'au moins " + MDP_MIN + " caractères.";
+    } else if (etape === "nom") {
+      if (!String(i.prenom || "").trim()) e.prenom = "Écris ton prénom.";
+      if (!String(i.nom || "").trim()) e.nom = "Écris ton nom.";
+    } else if (etape === "naissance") {
+      const d = dateNaissance(i);
+      if (!i.jour || !i.mois || !i.annee) e.naissance = "Choisis le jour, le mois et l'année.";
+      else if (!d) e.naissance = "Cette date n'existe pas. Vérifie le jour et le mois.";
+      else if (majeurLe(d) > new Date()) e.naissance = "Il faut avoir " + AGE_COMPTE + " ans pour créer un compte. Tu pourras t'inscrire dès le " + fmtDate.format(majeurLe(d)) + ".";
+    } else if (etape === "usage") {
+      if (!USAGES.some(([id]) => id === i.usage)) e.usage = "Choisis ce que tu veux faire avec Karly.";
+    }
+    return e;
+  }
+  function etapeInscriptionFaite(i, etape) {
+    if (etape === "compte") return !!i.emailConfirme || (!!i.envoyeA && i.envoyeA === i.email);
+    if (etape === "code") return !!i.emailConfirme;
+    return !Object.keys(erreursInscription(i, etape)).length;
+  }
+  function inscriptionEnCours() { return !etat.compte && !!etat.inscription && !!etat.inscription.email; }
+
+  function suiteInscription(suite) { return ["locations", "messages", "profil", "reserver"].includes(suite[0]) ? suite : []; }
+  function adresseSuite(suite) { return "#/" + suite.map(encodeURIComponent).join("/"); }
+  function queue(suite) { return suite.length ? "/" + suite.map(encodeURIComponent).join("/") : ""; }
+  /* L'écran d'où la personne venait, pour le bouton de retour. */
+  function origineDe(suite) {
+    return suite[0] === "reserver" ? ["#/reserver/" + encodeURIComponent(suite[1] || "") + "/options", "Retour à la réservation"]
+      : suite[0] === "locations" ? [adresseSuite(suite), "Retour aux locations"]
+      : suite[0] === "messages" ? [adresseSuite(suite), "Retour aux messages"]
+      : suite[0] === "profil" ? ["#/profil", "Retour au profil"] : ["#/", "Retour aux voitures"];
+  }
+  /* Où aller une fois le compte créé : la voiture à mettre en ligne si la personne l'a demandé, sinon l'écran d'où elle venait. */
+  function apresInscription(suite) {
+    const a = etat.apresInscription && annonce(etat.apresInscription.annonce);
+    return a ? "#/ajouter/voiture/" + encodeURIComponent(a.id) + "/voiture" : adresseSuite(suite);
   }
 
-  /* ================= CONNEXION ================= */
-  /* Sans compte, Locations et Messages n'ont rien à montrer : une phrase et un bouton pour se connecter. */
-  function vueConnexionRequise(titre, phrase, texte, suite) {
+  function vueInscription(demandee, reste) {
+    const suite = suiteInscription(reste);
+    if (etat.compte) { location.replace(apresInscription(suite)); return; }
+    const moi = jeton;
+    const i = etat.inscription || (etat.inscription = {});
+    /* Quand on s'inscrit pour réserver, l'usage est connu : la question n'est pas posée. */
+    const etapes = suite[0] === "reserver" ? ETAPES_INSCRIPTION.filter((e) => e !== "usage") : ETAPES_INSCRIPTION;
+    const adresse = (e) => "#/inscription/" + e + queue(suite);
+    const premiere = etapes.find((e) => !etapeInscriptionFaite(i, e)) || etapes[etapes.length - 1];
+    const k = etapes.indexOf(demandee);
+    /* On ne saute pas une étape, et on ne revient pas sur l'e-mail une fois qu'il est confirmé. */
+    if (k < 0 || k > etapes.indexOf(premiere) || (i.emailConfirme && k < 2)) { location.replace(adresse(premiere)); return; }
+
+    const etape = demandee;
+    const dernier = k === etapes.length - 1;
+    const arriere = k === 0 ? origineDe(suite) : i.emailConfirme && k === 2 ? null : [adresse(etapes[k - 1]), "Étape précédente"];
+
+    const tete = (titre, texte) => `<div class="jalons" aria-hidden="true">${etapes.map((e, x) => `<i${x <= k ? ' class="fait"' : ""}></i>`).join("")}</div>
+      <span class="tuile">${ic(ICONES_INSCRIPTION[etape])}</span>
+      <p class="pas">Étape ${k + 1} sur ${etapes.length}</p>
+      <h1 class="t-1" id="titre" tabindex="-1">${titre}</h1>
+      <p class="muted">${texte}</p>`;
+    const pied = (libelle) => `<div id="err"></div>
+      <div class="pied">${arriere ? `<a class="arriere" href="${esc(arriere[0])}" aria-label="${esc(arriere[1])}">${ic("fleche")}</a>` : ""}
+      <button class="k-btn" id="continuer">${esc(dernier ? "Terminer l'inscription" : libelle)}${ic("fleche")}</button></div>`;
+    const ecran = (titre, texte, corps, libelle, apres) => afficher(`<section class="page etroit insc">${tete(titre, texte)}
+      <form id="f" novalidate>${corps}${pied(libelle)}</form>${apres || ""}</section>`, true);
+    const champ = (nom, libelle, attributs) => `<label class="k-field" id="c-${nom}"><span>${libelle}</span><input id="${nom}" ${attributs} value="${esc(i[nom] || "")}" aria-describedby="e-${nom}"><span id="e-${nom}"></span></label>`;
+
+    let occupe = false;   // le serveur répond ou la voiture traverse le bouton : on n'envoie pas deux fois
+    /* L'étape est bonne : on passe à la suivante, ou on enregistre le profil sur le serveur si c'était la dernière. */
+    async function avancer() {
+      const bouton = $("#continuer");
+      if (!dernier) { sauver(); partir(bouton, () => { location.hash = adresse(etapes[k + 1]); }); return; }
+      const d = dateNaissance(i);
+      const p = { prenom: i.prenom.trim(), nom: i.nom.trim(),
+        naissance: d.getFullYear() + "-" + deux(d.getMonth() + 1) + "-" + deux(d.getDate()), usage: etapes.includes("usage") ? i.usage : "louer" };
+      occuper(bouton, true);
+      const r = await K.enregistrerProfil(p);
+      if (moi !== jeton) return;
+      occuper(bouton, false);
+      if (r.erreur) {
+        occupe = false;
+        if (r.erreur === "session") {
+          i.emailConfirme = false; i.envoyeA = ""; sauver();
+          $("#err").innerHTML = avisLien("Ta session s'est fermée. Ce que tu as écrit est gardé : connecte-toi pour terminer ton inscription.", "#/connexion" + queue(suite), "Me connecter");
+        } else $("#err").innerHTML = erreur(phraseServeur(r.erreur));
+        return;
+      }
+      await adopter(Object.assign(p, { id: r.id, email: r.email }));
+      delete etat.saisieCompte;
+      /* La personne veut louer sa voiture : la mise en ligne s'ouvre tout de suite, avec la possibilité de passer. */
+      if (p.usage !== "louer") { const a = creerAnnonce(); if (a) etat.apresInscription = { annonce: a.id, suite: adresseSuite(suite) }; }
+      sauver();
+      if (moi !== jeton) return;
+      partir(bouton, () => { toast("Bonjour " + p.prenom); location.replace(apresInscription(suite)); });
+    }
+    /* `controle` vérifie l'étape, au besoin avec le serveur, et répond true quand on peut avancer. */
+    const envoi = (controle) => $("#f").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (occupe) return;
+      occupe = true;
+      const bouton = $("#continuer");
+      $("#err").innerHTML = "";
+      occuper(bouton, true);
+      const bon = await controle();
+      if (moi !== jeton) return;
+      occuper(bouton, false);
+      if (bon) avancer(); else occupe = false;
+    });
+
+    if (etape === "compte") {
+      ecran("Crée ton compte", "Ton e-mail et un mot de passe suffisent pour commencer. Le permis et les autres documents ne sont demandés que plus tard, au moment de louer.",
+        `${champ("email", "E-mail", 'type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120"')}
+        ${champMotDePasse("Mot de passe", "new-password", MDP_MIN + " caractères au minimum.")}`,
+        "Créer mon compte",
+        `<p class="muted small">Tu as déjà un compte&nbsp;? <a class="k-link" href="#/connexion${queue(suite)}">Me connecter</a></p>`);
+      const email = $("#email"), mdp = brancherMotDePasse("inscription");
+      /* Un e-mail changé doit être confirmé de nouveau : l'étape n'est faite que pour l'adresse à laquelle le code est parti. */
+      email.addEventListener("input", () => { i.email = email.value.trim(); sauver(); effacerErreur("email"); });
+      envoi(async () => {
+        i.email = email.value.trim(); motDePasse = mdp.value;
+        if (!montrerErreurs(erreursInscription(i, "compte"), ["email", "mdp"])) return false;
+        /* Le code est déjà parti à cette adresse : on n'en redemande pas un, l'écran suivant le permet. */
+        if (i.envoyeA === i.email) return true;
+        const r = await K.inscrire(i.email, motDePasse);
+        if (moi !== jeton) return false;
+        if (r.erreur === "existe") $("#err").innerHTML = avisLien(phraseServeur("existe"), "#/connexion" + queue(suite), "Me connecter");
+        else if (r.erreur === "email-invalide" || r.erreur === "email-refuse") montrerErreurs({ email: phraseServeur(r.erreur) }, ["email"]);
+        else if (r.erreur === "mdp-faible") montrerErreurs({ mdp: phraseServeur(r.erreur) }, ["mdp"]);
+        else if (r.erreur) $("#err").innerHTML = erreur(phraseServeur(r.erreur));
+        if (r.erreur) return false;
+        i.envoyeA = i.email; i.emailConfirme = r.suite === "connecte"; sauver();
+        return true;
+      });
+      return;
+    }
+
+    if (etape === "code") {
+      const ATTENTE = "L'e-mail peut mettre une minute à arriver. Regarde aussi dans les courriers indésirables.";
+      ecran("Confirme ton e-mail", `Écris le code à 6 chiffres envoyé à <b>${esc(i.email)}</b>. Il confirme que cette adresse est bien la tienne.`,
+        `<label class="k-field" id="c-code"><span>Code de confirmation</span><input id="code" class="num" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-describedby="e-code"><span id="e-code"></span></label>
+        <button type="button" class="k-link" id="renvoyer">Recevoir un nouveau code</button>
+        <p class="k-notice" id="avis-code" role="status">${ic("info")}<span>${ATTENTE}</span></p>`,
+        "Confirmer mon e-mail");
+      const code = $("#code"), avis = $("#avis-code"), renvoyer = $("#renvoyer");
+      const dire = (texte, pb) => { avis.classList.toggle("warn", !!pb); $("span", avis).textContent = texte; };
+      code.addEventListener("input", () => effacerErreur("code"));
+      renvoyer.addEventListener("click", async () => {
+        if (occupe) return;
+        occupe = true; occuper(renvoyer, true);
+        const r = await K.renvoyer(i.email);
+        if (moi !== jeton) return;
+        occupe = false; occuper(renvoyer, false);
+        if (r.erreur) { dire(phraseServeur(r.erreur), true); return; }
+        dire("Un nouveau code est parti à " + i.email + ". Seul le dernier code reçu fonctionne.");
+        code.value = ""; effacerErreur("code"); code.focus();
+      });
+      envoi(async () => {
+        const saisi = code.value.replace(/\D/g, "");
+        if (!montrerErreurs({ code: /^\d{6}$/.test(saisi) ? "" : "Écris les 6 chiffres du code." }, ["code"])) return false;
+        const r = await K.confirmer(i.email, saisi);
+        if (moi !== jeton) return false;
+        if (r.erreur === "code") montrerErreurs({ code: phraseServeur("code") }, ["code"]);
+        else if (r.erreur) $("#err").innerHTML = erreur(phraseServeur(r.erreur));
+        if (r.erreur) return false;
+        /* Si cette adresse avait déjà été inscrite sans être confirmée, le serveur a gardé l'ancien mot de passe :
+           celui qui vient d'être choisi le remplace, maintenant que l'adresse est prouvée. */
+        if (motDePasse) await K.changerMotDePasse(motDePasse);
+        i.emailConfirme = true; motDePasse = ""; sauver();
+        return moi === jeton;
+      });
+      return;
+    }
+
+    if (etape === "nom") {
+      ecran("Comment t'appelles-tu&nbsp;?", "Seul ton prénom est visible par les autres membres. Ton nom reste privé.",
+        `${champ("prenom", "Prénom", 'autocomplete="given-name" autocapitalize="words" maxlength="40"')}
+        ${champ("nom", "Nom", 'autocomplete="family-name" autocapitalize="words" maxlength="60"')}`,
+        "Continuer");
+      ["prenom", "nom"].forEach((nom) => $("#" + nom).addEventListener("input", (e) => { i[nom] = e.target.value; sauver(); effacerErreur(nom); }));
+      envoi(() => montrerErreurs(erreursInscription(i, "nom"), ["prenom", "nom"]));
+      return;
+    }
+
+    if (etape === "naissance") {
+      const an = new Date().getFullYear();
+      const liste = (nom, libelle, auto, choix) => `<label class="k-field"><span>${libelle}</span><select id="${nom}" autocomplete="${auto}" aria-describedby="e-naissance"><option value="">–</option>
+        ${choix.map(([v, t]) => `<option value="${v}"${String(i[nom] || "") === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+      const suiteDe = (n, depuis, pas) => Array.from({ length: n }, (x, r) => depuis + r * pas);
+      ecran("Quelle est ta date de naissance&nbsp;?", "Il faut avoir " + AGE_COMPTE + " ans pour utiliser Karly.",
+        `<fieldset id="c-naissance"><legend class="k-legend">Date de naissance</legend>
+          <div class="naissance">${liste("jour", "Jour", "bday-day", suiteDe(31, 1, 1).map((n) => [n, n]))}
+            ${liste("mois", "Mois", "bday-month", MOIS.map((nom, r) => [r + 1, nom]))}
+            ${liste("annee", "Année", "bday-year", suiteDe(101, an, -1).map((n) => [n, n]))}</div>
+          <div id="e-naissance"></div></fieldset>
+        <p class="k-notice">${ic("shield")}<span>Ta date de naissance reste privée&nbsp;: elle n'apparaît jamais sur ton profil public.</span></p>`,
+        "Continuer");
+      const listes = ["jour", "mois", "annee"].map((nom) => $("#" + nom));
+      const marquer = (pb) => {
+        $("#e-naissance").innerHTML = pb ? erreur(pb) : "";
+        listes.forEach((l) => { l.parentNode.classList.toggle("err", !!pb); if (pb) l.setAttribute("aria-invalid", "true"); else l.removeAttribute("aria-invalid"); });
+      };
+      listes.forEach((l) => l.addEventListener("change", () => { i[l.id] = l.value; sauver(); marquer(""); }));
+      envoi(() => {
+        const pb = erreursInscription(i, "naissance").naissance || "";
+        marquer(pb);
+        if (pb) (listes.find((l) => !l.value) || listes[0]).focus();
+        return !pb;
+      });
+      return;
+    }
+
+    /* usage */
+    ecran("Comment veux-tu utiliser Karly&nbsp;?", "Tu pourras changer d'avis à tout moment dans ton profil. Rien n'est choisi d'avance.",
+      `<fieldset class="choix-liste" id="c-usage"><legend class="sr">Ton usage de Karly</legend>
+        ${USAGES.map(([id, nom, aide]) => `<label class="k-choix"><input type="radio" name="usage" value="${id}"${i.usage === id ? " checked" : ""}><span><b>${nom}</b><small>${aide}</small></span></label>`).join("")}
+        <div id="e-usage"></div></fieldset>
+      <p class="k-notice" id="avec-voiture" role="status"${i.usage && i.usage !== "louer" ? "" : " hidden"}>${ic("info")}<span>Juste après, tu pourras mettre ta voiture en ligne. Tu pourras aussi passer cette étape et le faire plus tard.</span></p>`,
+      "Terminer l'inscription");
+    $$("input[name=usage]").forEach((x) => x.addEventListener("change", () => {
+      i.usage = x.value; sauver(); effacerErreur("usage");
+      $("#avec-voiture").hidden = i.usage === "louer";
+    }));
+    envoi(() => montrerErreurs(erreursInscription(i, "usage"), ["usage"]));
+  }
+
+  /* Sans compte, Locations et Messages n'ont rien à montrer : une phrase, un bouton pour créer son compte, un lien pour se connecter. */
+  function vueCompteRequis(titre, phrase, texte, suite) {
     afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">${esc(titre)}</h1>
       <div class="k-vide"><h2 class="t-3">${esc(phrase)}</h2>
       <p class="muted">${esc(texte)}</p>
-      <a class="k-btn" href="#/connexion/${suite.map(encodeURIComponent).join("/")}">Se connecter</a></div></section>`);
+      <a class="k-btn" href="#/inscription/compte${queue(suite)}">${inscriptionEnCours() ? "Reprendre mon inscription" : "Créer mon compte"}</a>
+      <a class="k-link" href="#/connexion${queue(suite)}">J'ai déjà un compte</a></div></section>`);
   }
 
-  /* Il n'y a pas encore de serveur : se connecter, c'est donner son prénom et son e-mail à cet appareil.
-     `suite` est l'écran à ouvrir une fois connecté (Locations, Messages ou une conversation). */
-  function vueConnexion(suite) {
-    const cible = suite[0] === "locations" || suite[0] === "messages" ? suite : [];
-    const adresse = "#/" + cible.map(encodeURIComponent).join("/");
-    if (etat.compte) { location.replace(adresse); return; }
-    const s = etat.saisieCompte || { prenom: "", email: "" };
-    afficher(`<section class="page etroit">
-      ${retour(adresse, cible[0] === "locations" ? "Retour aux locations" : cible[0] === "messages" ? "Retour aux messages" : "Retour aux voitures")}
-      <h1 class="t-1" id="titre" tabindex="-1">Connecte-toi</h1>
-      <p>Ton prénom et ton e-mail suffisent. Si tu n'as pas encore de compte, il est créé en même temps.</p>
-      ${formulaireCompte(s.prenom, s.email, "Se connecter")}
-      <p class="k-notice">${ic("info")}<span>La connexion par e-mail n'est pas encore active : aucun mot de passe n'est demandé et ces informations restent sur cet appareil.</span></p>
-    </section>`, true);
-    brancherCompte((prenom, email) => { etat.saisieCompte = { prenom, email }; sauver(); }, () => {
-      toast("Bonjour " + etat.compte.prenom);
-      /* Venu de l'écran qui demandait la connexion : on y retourne, sans laisser le formulaire dans l'historique. */
-      if (precedent === cible.join("/")) history.back(); else location.replace(adresse);
+  /* ================= CONNEXION ================= */
+  /* Les écrans de connexion reprennent la mise en page de l'inscription, sans les jalons. */
+  function ecranCompte(o) {
+    afficher(`<section class="page etroit insc"><span class="tuile">${ic(o.icone)}</span>
+      <h1 class="t-1" id="titre" tabindex="-1">${o.titre}</h1>
+      <p class="muted">${o.texte}</p>
+      <form id="f" novalidate>${o.corps}<div id="err"></div>
+        <div class="pied"><a class="arriere" href="${esc(o.arriere[0])}" aria-label="${esc(o.arriere[1])}">${ic("fleche")}</a>
+        <button class="k-btn" id="continuer">${esc(o.libelle)}${ic("fleche")}</button></div></form>${o.apres || ""}</section>`, true);
+  }
+  const champEmail = (valeur) => `<label class="k-field" id="c-email"><span>E-mail</span><input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" value="${esc(valeur)}" aria-describedby="e-email"><span id="e-email"></span></label>`;
+  /* L'e-mail écrit pour se connecter est gardé d'un écran à l'autre ; le mot de passe, jamais. */
+  function saisieConnexion() {
+    if (!etat.connexion || typeof etat.connexion !== "object") etat.connexion = { email: (etat.inscription && etat.inscription.email) || "" };
+    return etat.connexion;
+  }
+  /* Envoie le formulaire une seule fois à la fois. `action` répond true quand l'écran suivant s'ouvre. */
+  function envoiCompte(moi, action) {
+    let occupe = false;
+    $("#f").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (occupe) return;
+      occupe = true;
+      const bouton = $("#continuer");
+      $("#err").innerHTML = "";
+      occuper(bouton, true);
+      const fini = await action();
+      if (moi !== jeton || fini) return;
+      occuper(bouton, false);
+      occupe = false;
+    });
+  }
+
+  function vueConnexion(reste) {
+    const suite = suiteInscription(reste);
+    if (etat.compte) { location.replace(apresInscription(suite)); return; }
+    const moi = jeton, c = saisieConnexion();
+    ecranCompte({ icone: "user", titre: "Connecte-toi", texte: "Écris l'e-mail et le mot de passe de ton compte Karly.",
+      corps: `${champEmail(c.email)}
+        ${champMotDePasse("Mot de passe", "current-password", "")}
+        <a class="k-link" href="#/mot-de-passe/email${queue(suite)}">Mot de passe oublié</a>`,
+      libelle: "Me connecter", arriere: origineDe(suite),
+      apres: `<p class="muted small">Pas encore de compte&nbsp;? <a class="k-link" href="#/inscription/compte${queue(suite)}">Créer mon compte</a></p>` });
+    const email = $("#email"), mdp = brancherMotDePasse("connexion");
+    email.addEventListener("input", () => { c.email = email.value.trim(); sauver(); effacerErreur("email"); });
+    envoiCompte(moi, async () => {
+      c.email = email.value.trim(); motDePasse = mdp.value;
+      if (!montrerErreurs({ email: EMAIL.test(c.email) ? "" : "Cette adresse e-mail est incomplète. Exemple : prenom@exemple.ch", mdp: motDePasse ? "" : "Écris ton mot de passe." }, ["email", "mdp"])) return false;
+      const r = await K.connecter(c.email, motDePasse);
+      if (moi !== jeton) return true;
+      if (r.erreur === "non-confirme") {
+        /* Le compte existe mais l'e-mail n'a jamais été confirmé : un nouveau code part, et l'inscription reprend là. */
+        const i = etat.inscription && etat.inscription.email === c.email ? etat.inscription : {};
+        etat.inscription = Object.assign(i, { email: c.email, envoyeA: c.email, emailConfirme: false });
+        sauver();
+        await K.renvoyer(c.email);
+        if (moi === jeton) location.replace("#/inscription/code" + queue(suite));
+        return true;
+      }
+      if (r.erreur === "identifiants") { montrerErreurs({ email: "", mdp: phraseServeur("identifiants") }, ["email", "mdp"]); return false; }
+      if (r.erreur) { $("#err").innerHTML = erreur(phraseServeur(r.erreur)); return false; }
+      const pb = await entrer(suite, moi);
+      if (pb && moi === jeton) { $("#err").innerHTML = erreur(phraseServeur(pb)); return false; }
+      return true;
+    });
+  }
+
+  /* Mot de passe oublié, en deux écrans : l'e-mail, puis le code reçu et le nouveau mot de passe. */
+  function vueMotDePasse(etape, reste) {
+    const suite = suiteInscription(reste);
+    if (etat.compte) { location.replace(apresInscription(suite)); return; }
+    const moi = jeton, c = saisieConnexion();
+    const adresse = (e) => "#/mot-de-passe/" + e + queue(suite);
+    if (etape !== "email" && !(etape === "nouveau" && c.codePour)) { location.replace(adresse("email")); return; }
+
+    if (etape === "email") {
+      ecranCompte({ icone: "mail", titre: "Mot de passe oublié", texte: "Écris l'e-mail de ton compte. Si un compte existe avec cette adresse, tu reçois un code à 6 chiffres pour choisir un nouveau mot de passe.",
+        corps: champEmail(c.email), libelle: "Recevoir un code", arriere: ["#/connexion" + queue(suite), "Retour à la connexion"] });
+      const email = $("#email");
+      email.addEventListener("input", () => { c.email = email.value.trim(); sauver(); effacerErreur("email"); });
+      envoiCompte(moi, async () => {
+        c.email = email.value.trim();
+        if (!montrerErreurs({ email: EMAIL.test(c.email) ? "" : "Cette adresse e-mail est incomplète. Exemple : prenom@exemple.ch" }, ["email"])) return false;
+        const r = await K.demanderCodeMotDePasse(c.email);
+        if (moi !== jeton) return true;
+        if (r.erreur === "email-invalide" || r.erreur === "email-refuse") { montrerErreurs({ email: phraseServeur(r.erreur) }, ["email"]); return false; }
+        if (r.erreur) { $("#err").innerHTML = erreur(phraseServeur(r.erreur)); return false; }
+        c.codePour = c.email; codeAccepte = false; motDePasse = ""; sauver();
+        location.hash = adresse("nouveau");
+        return true;
+      });
+      return;
+    }
+
+    ecranCompte({ icone: "shield", titre: "Choisis un nouveau mot de passe", texte: `Écris le code à 6 chiffres envoyé à <b>${esc(c.codePour)}</b>, puis ton nouveau mot de passe.`,
+      corps: `<label class="k-field" id="c-code"><span>Code reçu par e-mail</span><input id="code" class="num" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-describedby="e-code"><span id="e-code"></span></label>
+        ${champMotDePasse("Nouveau mot de passe", "new-password", MDP_MIN + " caractères au minimum.")}
+        <p class="k-notice" role="status">${ic("info")}<span>L'e-mail peut mettre une minute à arriver. Regarde aussi dans les courriers indésirables. Pour un nouveau code, reviens à l'écran précédent.</span></p>`,
+      libelle: "Changer mon mot de passe", arriere: [adresse("email"), "Étape précédente"] });
+    const code = $("#code"), mdp = brancherMotDePasse("nouveau");
+    code.addEventListener("input", () => effacerErreur("code"));
+    envoiCompte(moi, async () => {
+      const saisi = code.value.replace(/\D/g, "");
+      motDePasse = mdp.value;
+      if (!montrerErreurs({ code: codeAccepte || /^\d{6}$/.test(saisi) ? "" : "Écris les 6 chiffres du code.",
+        mdp: motDePasse.length < MDP_MIN ? "Choisis un mot de passe d'au moins " + MDP_MIN + " caractères." : "" }, ["code", "mdp"])) return false;
+      if (!codeAccepte) {
+        const r = await K.confirmerCodeMotDePasse(c.codePour, saisi);
+        if (moi !== jeton) return true;
+        if (r.erreur === "code") { montrerErreurs({ code: phraseServeur("code"), mdp: "" }, ["code", "mdp"]); return false; }
+        if (r.erreur) { $("#err").innerHTML = erreur(phraseServeur(r.erreur)); return false; }
+        codeAccepte = true;
+      }
+      const r = await K.changerMotDePasse(motDePasse);
+      if (moi !== jeton) return true;
+      if (r.erreur === "mdp-faible") { montrerErreurs({ code: "", mdp: phraseServeur("mdp-faible") }, ["code", "mdp"]); return false; }
+      if (r.erreur) { $("#err").innerHTML = erreur(phraseServeur(r.erreur)); return false; }
+      codeAccepte = false; delete c.codePour; sauver();
+      const pb = await entrer(suite, moi, "Mot de passe changé");
+      if (pb && moi === jeton) { $("#err").innerHTML = erreur(phraseServeur(pb)); return false; }
+      return true;
     });
   }
 
@@ -833,7 +1324,7 @@
   }
   function vueLocations(demande) {
     if (!etat.compte) {
-      vueConnexionRequise("Locations", "Connecte-toi pour voir tes locations", "Tu y retrouves tes locations en cours, à venir et terminées.", ["locations"]);
+      vueCompteRequis("Locations", "Crée ton compte pour voir tes locations", "Tu y retrouves tes locations en cours, à venir et terminées.", ["locations"]);
       return;
     }
     mettreAJourStatuts();
@@ -1128,26 +1619,112 @@
 
   /* ================= PROFIL ================= */
   function vueProfil() {
-    const c = etat.compte || { prenom: "", email: "" };
+    const c = etat.compte, moi = jeton;
+    const ne = c && c.naissance ? new Date(c.naissance + "T12:00:00") : null;
+    const champ = (nom, libelle, auto, max) => `<label class="k-field" id="c-${nom}"><span>${libelle}</span><input id="${nom}" autocomplete="${auto}" autocapitalize="words" maxlength="${max}" value="${esc(c[nom] || "")}" aria-describedby="e-${nom}"><span id="e-${nom}"></span></label>`;
     afficher(`<section class="page etroit">
-      <div class="tete-profil"><span data-m="idle"></span><h1 class="t-1" id="titre" tabindex="-1">${c.prenom ? "Bonjour " + esc(c.prenom) : "Ton profil"}</h1></div>
-      ${formulaireCompte(c.prenom, c.email, "Enregistrer mon profil")}
-      <h2 class="t-3">Permis et identité</h2>
+      <div class="tete-profil"><span data-m="idle"></span><h1 class="t-1" id="titre" tabindex="-1">${c && c.prenom ? "Bonjour " + esc(c.prenom) : "Ton profil"}</h1></div>
+      ${c ? `<form id="f-profil" novalidate>
+        ${champ("prenom", "Prénom", "given-name", 40)}
+        ${champ("nom", "Nom", "family-name", 60)}
+        <p class="muted small">Seul ton prénom est visible par les autres membres.</p>
+        <div id="err-profil"></div>
+        <button class="k-btn block" id="enregistrer">Enregistrer mon profil</button></form>
+      <dl class="fiche-liste"><div><dt>E-mail</dt><dd>${esc(c.email)}</dd></div>
+        <div><dt>Date de naissance</dt><dd>${ne && !Number.isNaN(ne.getTime()) ? esc(fmtDate.format(ne)) + " · privée" : "Non renseignée"}</dd></div></dl>
+      <h2 class="t-3">Ton usage de Karly</h2>
+      <fieldset class="choix-liste"><legend class="sr">Ton usage de Karly</legend>
+        ${USAGES.map(([id, nom, aide]) => `<label class="k-choix"><input type="radio" name="usage" value="${id}"${c.usage === id ? " checked" : ""}><span><b>${nom}</b><small>${aide}</small></span></label>`).join("")}
+        <div id="err-usage"></div>
+      </fieldset>`
+      : `<p>Crée ton compte en cinq étapes courtes. Le permis et les autres documents ne sont demandés que plus tard, au moment de louer ou de mettre une voiture en location.</p>
+      <a class="k-btn block" href="#/inscription/compte/profil">${inscriptionEnCours() ? "Reprendre mon inscription" : "Créer mon compte"}</a>
+      <a class="k-btn sec block" href="#/connexion/profil">Me connecter</a>`}
+      <h2 class="t-3">À compléter plus tard</h2>
+      <ul class="points">
+        <li>${ic("card")}<span><b>Permis de conduire et pièce d'identité</b> : demandés avant ta première location, jamais devant la voiture.</span></li>
+        <li>${ic("key")}<span><b>Permis de circulation</b> : demandé avant la mise en ligne de ta voiture.</span></li>
+      </ul>
       <p class="k-notice">${ic("info")}<span>La vérification n'est pas encore active. Elle se fera une fois ici, avant le jour de la location, avec son statut et son délai.</span></p>
       <h2 class="t-3">Moyen de paiement</h2>
       <fieldset class="choix-liste"><legend class="sr">Moyen de paiement enregistré</legend>
         ${Object.entries(PAIEMENTS).map(([cle, nom]) => `<label class="k-choix"><input type="radio" name="moyen" value="${cle}"${etat.paiement === cle ? " checked" : ""}><span><b>${nom}</b></span></label>`).join("")}
       </fieldset>
       <p class="muted small">Le paiement n'est pas encore actif : aucun numéro de carte n'est demandé.</p>
-      <h2 class="t-3">Tes données</h2>
-      <p class="muted">Ton profil, tes locations, tes messages, tes voitures et tes photos sont enregistrés sur cet appareil uniquement.</p>
-      <button class="k-btn danger" id="effacer">Effacer mes données</button>
+      ${c ? `<h2 class="t-3">Ton compte et tes données</h2>
+      <p class="muted">Ton compte (e-mail, prénom, nom, date de naissance, usage) est enregistré sur le serveur de Karly. Tes locations, tes messages, tes voitures et tes photos ne le sont pas encore : ils restent sur cet appareil.</p>
+      <div id="err-compte"></div>
+      <button class="k-btn sec block" id="deconnecter">Me déconnecter</button>
+      <button class="k-btn danger block" id="supprimer">Supprimer mon compte</button>`
+      : `<h2 class="t-3">Les données de cet appareil</h2>
+      <p class="muted">Ta recherche, tes brouillons et, si un compte a déjà été utilisé ici, ses locations, ses messages, ses voitures et ses photos sont gardés sur cet appareil.</p>
+      <button class="k-btn danger" id="effacer">Effacer les données de cet appareil</button>`}
     </section>`);
-    brancherCompte(() => {}, () => { toast("Profil enregistré"); $("#titre").textContent = "Bonjour " + etat.compte.prenom; });
     $$("input[name=moyen]").forEach((x) => x.addEventListener("change", () => { etat.paiement = x.value; sauver(); toast("Moyen de paiement enregistré"); }));
-    $("#effacer").addEventListener("click", async () => {
-      const oui = await demander({ titre: "Effacer toutes tes données ?", texte: "Ton profil, tes locations, tes messages, tes voitures et tes photos seront supprimés de cet appareil. Cette action est définitive.", oui: "Effacer mes données", non: "Tout garder", danger: true });
-      if (!oui) return;
+    if (!c) {
+      $("#effacer").addEventListener("click", async () => {
+        const oui = await demander({ titre: "Effacer les données de cet appareil ?", texte: "La recherche, les brouillons, les locations, les messages, les voitures et les photos gardés sur cet appareil seront supprimés. Cette action est définitive.", oui: "Effacer les données", non: "Tout garder", danger: true });
+        if (!oui) return;
+        await S.toutEffacer();
+        location.href = "./";
+      });
+      return;
+    }
+
+    let occupe = false;   // une seule demande au serveur à la fois
+    /* Envoie le profil au serveur. Renvoie true si c'est enregistré ; sinon l'erreur s'affiche dans `zone`. */
+    async function envoyer(bouton, zone, p) {
+      occupe = true; occuper(bouton, true);
+      zone.innerHTML = "";
+      const r = await K.enregistrerProfil(p);
+      if (moi !== jeton) return false;
+      occupe = false; occuper(bouton, false);
+      if (r.erreur === "session") { oublierCompte(); toast("Ta session s'est fermée"); location.replace("#/connexion/profil"); return false; }
+      if (r.erreur) { zone.innerHTML = erreur(phraseServeur(r.erreur)); return false; }
+      Object.assign(c, p); sauver(); pastille();
+      return true;
+    }
+    ["prenom", "nom"].forEach((nom) => $("#" + nom).addEventListener("input", () => effacerErreur(nom)));
+    $("#f-profil").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (occupe) return;
+      const saisi = { prenom: $("#prenom").value, nom: $("#nom").value };
+      if (!montrerErreurs(erreursInscription(saisi, "nom"), ["prenom", "nom"])) return;
+      if (!await envoyer($("#enregistrer"), $("#err-profil"), { prenom: saisi.prenom.trim(), nom: saisi.nom.trim(), naissance: c.naissance, usage: c.usage })) return;
+      toast("Profil enregistré");
+      $("#titre").textContent = "Bonjour " + c.prenom;
+    });
+    $$("input[name=usage]").forEach((x) => x.addEventListener("change", async () => {
+      const remettre = () => $$("input[name=usage]").forEach((y) => { y.checked = y.value === c.usage; });
+      if (occupe) { remettre(); return; }
+      if (await envoyer(null, $("#err-usage"), { prenom: c.prenom, nom: c.nom, naissance: c.naissance, usage: x.value })) toast("Usage enregistré");
+      else if (moi === jeton) remettre();
+    }));
+    $("#deconnecter").addEventListener("click", async () => {
+      if (occupe) return;
+      const oui = await demander({ titre: "Te déconnecter de cet appareil ?", texte: "Tes locations, tes messages, tes voitures et tes photos restent sur cet appareil : tu les retrouves en te reconnectant. Si une autre personne se connecte ici, ils sont effacés.", oui: "Me déconnecter", non: "Rester sur mon compte" });
+      if (!oui || moi !== jeton) return;
+      occupe = true; occuper($("#deconnecter"), true);
+      const r = await K.deconnecter();
+      if (moi !== jeton) return;
+      occupe = false; occuper($("#deconnecter"), false);
+      if (r.erreur) { $("#err-compte").innerHTML = erreur(phraseServeur(r.erreur)); return; }
+      oublierCompte();
+      toast("Session fermée sur cet appareil");
+      rendre();
+    });
+    $("#supprimer").addEventListener("click", async () => {
+      if (occupe) return;
+      const oui = await demander({ titre: "Supprimer ton compte ?", texte: "Ton compte est supprimé du serveur de Karly. Tes locations, tes messages, tes voitures et tes photos sont effacés de cet appareil. Cette action est définitive.", oui: "Supprimer mon compte", non: "Tout garder", danger: true });
+      if (!oui || moi !== jeton) return;
+      occupe = true; occuper($("#supprimer"), true);
+      const r = await K.supprimerCompte();
+      if (r.erreur) {
+        if (moi !== jeton) return;
+        occupe = false; occuper($("#supprimer"), false);
+        $("#err-compte").innerHTML = erreur(phraseServeur(r.erreur));
+        return;
+      }
       await S.toutEffacer();
       location.href = "./";
     });
@@ -1215,7 +1792,7 @@
 
   function vueMessages() {
     if (!etat.compte) {
-      vueConnexionRequise("Messages", "Connecte-toi pour voir tes messages", "Tu y retrouves tes échanges avec les propriétaires.", ["messages"]);
+      vueCompteRequis("Messages", "Crée ton compte pour voir tes messages", "Tu y retrouves tes échanges avec les propriétaires.", ["messages"]);
       return;
     }
     const active = (c) => { const r = c.reservationId && reservation(c.reservationId); return r && ACTIVES.includes(r.statut) ? 1 : 0; };
@@ -1294,7 +1871,7 @@
 
   async function vueConversation(moi, cle) {
     if (!etat.compte) {
-      vueConnexionRequise("Messages", "Connecte-toi pour écrire au propriétaire", "Ta conversation se retrouve ensuite dans l'onglet Messages.", ["messages", cle]);
+      vueCompteRequis("Messages", "Crée ton compte pour écrire au propriétaire", "Ta conversation se retrouve ensuite dans l'onglet Messages.", ["messages", cle]);
       return;
     }
     const c = conversation(cle);
@@ -1481,16 +2058,21 @@
   }
   function trouverVoiture(d, id) { return toutesVoitures(d).find((x) => x.id === id); }
 
-  function nouvelleAnnonce() {
+  /* Renvoie une annonce vide à remplir (celle déjà commencée s'il y en a une), ou null si l'appareil refuse l'enregistrement. */
+  function creerAnnonce() {
     let a = etat.voitures.find((x) => x.statut === "brouillon" && !x.modele && !(x.photos && x.photos[0]));
     if (!a) {
       a = { id: "m" + Date.now().toString(36), statut: "brouillon", creeLe: new Date().toISOString(),
         modele: "", annee: "", km: "", type: "", boite: "", energie: "", places: "", photos: {},
         ville: "", villeNom: "", quartier: "", instructions: "", cles: "", prix: "", mode: "", delai: "", kmJour: "", ageMin: "", animaux: false, etranger: false };
       etat.voitures.push(a);
-      if (!S.ecrire()) { etat.voitures.pop(); toast("Cet appareil refuse l'enregistrement. Libère de l'espace, puis réessaie."); return; }
+      if (!S.ecrire()) { etat.voitures.pop(); toast("Cet appareil refuse l'enregistrement. Libère de l'espace, puis réessaie."); return null; }
     }
-    location.hash = "#/ajouter/voiture/" + a.id + "/voiture";
+    return a;
+  }
+  function nouvelleAnnonce() {
+    const a = creerAnnonce();
+    if (a) location.hash = "#/ajouter/voiture/" + a.id + "/voiture";
   }
 
   function vueAjouter() {
@@ -1594,20 +2176,7 @@
       <div id="e-${nom}"></div></fieldset>`;
     const coche = (nom, texte, valeur) => `<label class="k-choix"><input type="checkbox" id="${nom}"${valeur ? " checked" : ""}><span><b>${texte}</b></span></label>`;
     const choisi = (nom) => { const x = $(`input[name=${nom}]:checked`); return x ? x.value : ""; };
-    /* Affiche les erreurs sous leurs champs et place le curseur sur le premier. Renvoie true s'il n'y en a aucune. */
-    function montrer(erreurs, champs) {
-      let premier = null, ok = true;
-      champs.forEach((nom) => {
-        const pb = erreurs[nom] || "";
-        const bloc = $("#c-" + nom), el = $("#" + nom), zone = $("#e-" + nom);
-        if (zone) zone.innerHTML = pb ? erreur(pb) : "";
-        if (bloc) bloc.classList.toggle("err", !!pb);
-        if (el) el.setAttribute("aria-invalid", !!pb);
-        if (pb) { ok = false; if (!premier) premier = el || (bloc && $("input", bloc)); }
-      });
-      if (premier) premier.focus();
-      return ok;
-    }
+    const montrer = montrerErreurs;
     function formulaire(champs, lire) {
       /* Un champ qu'on corrige perd son message d'erreur tout de suite. */
       const noter = (e) => {
@@ -1622,13 +2191,22 @@
       };
       $("#f").addEventListener("input", noter);
       $("#f").addEventListener("change", noter);
-      $("#f").addEventListener("submit", (e) => { e.preventDefault(); noter(); if (montrer(erreursAnnonce(a, etape), champs)) suivant(); });
+      $("#f").addEventListener("submit", (e) => {
+        e.preventDefault(); noter();
+        if (!montrer(erreursAnnonce(a, etape), champs)) return;
+        /* La mise en ligne est commencée : « Passer cette étape » n'a plus lieu d'être. */
+        if (etat.apresInscription && etat.apresInscription.annonce === a.id) { etat.apresInscription = null; sauver(); }
+        suivant();
+      });
     }
 
     if (etape === "voiture") {
+      /* Juste après l'inscription d'un propriétaire : la mise en ligne s'ouvre, et on peut la remettre à plus tard. */
+      const accueil = etat.apresInscription && etat.apresInscription.annonce === a.id ? etat.apresInscription : null;
       afficher(`<section class="page etroit">${tete}
         <h1 class="t-1" id="titre" tabindex="-1">Ta voiture</h1>
-        <p>Ces informations s'affichent sur l'annonce. Tout est enregistré au fur et à mesure : tu peux t'arrêter et reprendre plus tard.</p>
+        <p>${accueil ? "Ton compte est créé. Décris ta voiture pour la mettre en ligne, ou passe cette étape : tu pourras le faire plus tard depuis « Louer ma voiture »."
+          : "Ces informations s'affichent sur l'annonce. Tout est enregistré au fur et à mesure : tu peux t'arrêter et reprendre plus tard."}</p>
         <form id="f" novalidate>
           ${champ("modele", "Marque et modèle", saisie("modele", a.modele, 40))}
           <div class="duo">${champ("annee", "Année", saisie("annee", a.annee, 4, "numeric"))}${champ("km", "Kilométrage", saisie("km", a.km, 7, "numeric"))}</div>
@@ -1636,9 +2214,19 @@
           <div class="duo">${champ("boite", "Boîte de vitesses", liste("boite", [["manuelle", "Manuelle"], ["automatique", "Automatique"]], a.boite))}${champ("energie", "Énergie", liste("energie", ENERGIES.map((x) => [x, x]), a.energie))}</div>
           ${champ("places", "Nombre de places", liste("places", [2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, n + " places"]), a.places))}
           <button class="k-btn block">Continuer vers les photos</button>
+          ${accueil ? `<button type="button" class="k-btn sec block" id="passer">Passer cette étape</button>` : ""}
         </form></section>`, true);
       const champs = ["modele", "annee", "km", "type", "boite", "energie", "places"];
       formulaire(champs, () => { champs.forEach((nom) => { a[nom] = $("#" + nom).value; }); });
+      if (accueil) $("#passer").addEventListener("click", () => {
+        /* Rien n'a été écrit : l'annonce vide n'encombre pas « Mes voitures ». */
+        const rien = champs.every((nom) => !String(a[nom] || "").trim());
+        if (rien) etat.voitures = etat.voitures.filter((x) => x.id !== a.id);
+        etat.apresInscription = null;
+        sauver();
+        toast(rien ? "Tu pourras mettre ta voiture en ligne plus tard, depuis « Louer ma voiture »" : "Ta voiture t'attend dans « Mes voitures »");
+        location.replace(accueil.suite || "#/");
+      });
       return;
     }
 
@@ -1783,7 +2371,7 @@
         <li>${ic("lock")}<span>Caution de ${chf(v.caution)} demandée au locataire pour la durée de la location.</span></li>
         <li>${ic("user")}<span>Âge minimum : ${v.ageMin} ans. ${v.animaux ? "Animaux acceptés." : "Animaux non acceptés."} ${v.etranger ? "Sortie à l'étranger autorisée." : "La voiture reste en Suisse."}</span></li>
       </ul>
-      <p class="k-notice">${ic("info")}<span>La mise en ligne n'est pas encore ouverte aux locataires : ta voiture apparaît dans la recherche sur cet appareil seulement. La vérification du propriétaire (identité, carte grise, compte pour les versements) se fera ici avant l'ouverture.</span></p>
+      <p class="k-notice">${ic("info")}<span>La mise en ligne n'est pas encore ouverte aux locataires : ta voiture apparaît dans la recherche sur cet appareil seulement. La vérification du propriétaire (identité, permis de circulation, compte pour les versements) se fera ici avant l'ouverture.</span></p>
       <div id="err"></div>
       <button class="k-btn block" id="publier">${brouillon ? "Publier ma voiture" : "Enregistrer mon annonce"}</button>
     </section>`, true);
@@ -1881,7 +2469,7 @@
     mettreAJourStatuts();
     surExemple = null;
     livrerExemples();
-    const onglet = ONGLETS[(c[0] === "connexion" ? c[1] : c[0]) || ""];
+    const onglet = ONGLETS[(c[0] === "inscription" || c[0] === "mot-de-passe" ? c[2] : c[0] === "connexion" ? c[1] : c[0]) || ""];
     $$("[data-onglet]").forEach((a) => { if (a.dataset.onglet === onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     const d = document.getElementById("dialogue");
     if (d && d.open) d.close("non");
@@ -1891,7 +2479,9 @@
     else if (c[0] === "voiture" && c.length === 2) vueVoiture(moi, c[1]);
     else if (c[0] === "reserver" && c.length <= 3 && c[1]) vueReserver(moi, c[1], c[2]);
     else if (c[0] === "locations" && c.length <= 2) vueLocations(c[1]);
+    else if (c[0] === "inscription") vueInscription(c[1], c.slice(2));
     else if (c[0] === "connexion") vueConnexion(c.slice(1));
+    else if (c[0] === "mot-de-passe") vueMotDePasse(c[1], c.slice(2));
     else if (c[0] === "location" && c.length === 2) vueLocation(moi, c[1]);
     else if (c[0] === "location" && c.length === 4 && c[2] === "etat") vueEtat(moi, c[1], c[3]);
     else if (c[0] === "location" && c.length === 3 && c[2] === "aide") vueAide(c[1]);
@@ -1920,11 +2510,7 @@
   /* Un clic à côté du panneau le ferme ; un lien aussi, même s'il mène à l'écran déjà affiché. */
   menu.addEventListener("click", (e) => { if (e.target === menu || e.target.closest("a")) fermerMenu(); });
 
-  window.addEventListener("hashchange", (e) => {
-    navigue = true;
-    try { precedent = decouper(new URL(e.oldURL).hash).join("/"); } catch (err) { precedent = null; }
-    rendre();
-  });
+  window.addEventListener("hashchange", () => { navigue = true; rendre(); });
   window.addEventListener("online", reseau);
   window.addEventListener("offline", reseau);
   /* Une demande peut expirer pendant que l'écran reste ouvert. */
@@ -1934,6 +2520,9 @@
   reseau();
   rendre();
   programmerExemples();
+  /* La session peut se fermer sans qu'on l'ait demandé : dans un autre onglet, ou parce que le compte a été supprimé. */
+  K.surDeconnexion(() => { if (oublierCompte()) rendre(); });
+  synchroniser();
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* l'app marche aussi sans */ });

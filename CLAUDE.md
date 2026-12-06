@@ -2,7 +2,7 @@
 
 Web app de location de voitures. Promesse : réserver une voiture doit être aussi simple que commander un trajet. On choisit, on paie, on part.
 
-Statut : phase de conception. Le dépôt contient une maquette web cliquable dans `site/`, sans serveur : tout ce qu'on y saisit reste sur l'appareil. Ce n'est pas encore le code de l'application finale.
+Statut : phase de conception. Le dépôt contient une maquette web cliquable dans `site/`. Les comptes et les profils sont enregistrés sur un serveur (Supabase) ; le reste de ce qu'on y saisit (locations, messages, voitures, photos) reste sur l'appareil. Ce n'est pas encore le code de l'application finale.
 
 ## Ce que Karly doit être
 
@@ -25,6 +25,10 @@ Références : Uber et Bolt pour la simplicité du parcours, GoMore pour la loca
 
 - **Recherche** : le lieu s'écrit librement (localité ou code postal de Suisse) ou se prend « autour de moi », avec un rayon au choix de 5 à 200 km. Deux filtres seulement : la boîte de vitesses et la distance incluse. Quatre tris : les plus proches, les moins chères, les plus chères, les mieux notées. Le filtre par type de voiture est retiré.
 - **Distance incluse** : chaque propriétaire fixe les kilomètres inclus par jour, ou les laisse illimités. La carte et le prix affichent le total pour les dates choisies.
+- **Inscription** : en étapes courtes, une question par écran. E-mail et mot de passe, confirmation de l'e-mail par un code, prénom et nom (seul le prénom est visible par les autres membres), date de naissance (18 ans au minimum, privée), usage (louer, mettre sa voiture en location, ou les deux). Aucun document à l'inscription : permis de conduire et pièce d'identité avant la première location, permis de circulation avant la mise en ligne d'une voiture. Qui veut louer sa voiture enchaîne sur la mise en ligne, avec « Passer cette étape ». Détail dans `docs/plan-app.md` (2.2 bis).
+- **Serveur** : Supabase, projet `karly`, hébergé à Zurich. Il tient les comptes (e-mail, mot de passe, code de confirmation) et le profil (prénom, nom, date de naissance, usage). L'âge minimum est aussi contrôlé par la base. Le site lui parle par `site/js/serveur.js` ; l'adresse et la clé publique sont dans `site/js/config.js`. Aucune clé secrète dans le dépôt. Réglages à faire dans le tableau de bord et état de la base : `docs/serveur.md`.
+- **Connexion** : e-mail et mot de passe, « Mot de passe oublié » par un code à 6 chiffres, « Me déconnecter » et « Supprimer mon compte » dans le profil. Le mot de passe n'est jamais enregistré sur l'appareil. Détail dans `docs/plan-app.md` (2.2 ter).
+- **Bouton qui valide une étape de l'inscription** : une petite voiture bleu nuit le traverse de gauche à droite et laisse une coche verte. Ce n'est pas la mascotte. Jamais sur une erreur, et sans trajet si l'utilisateur a demandé moins de mouvement.
 - **Carte de voiture** : note et nombre de locations de la voiture, photo de profil et prénom du propriétaire. Dans la maquette, la photo de profil est l'initiale du prénom.
 
 Le contexte produit détaillé est dans [PRODUCT.md](PRODUCT.md).
@@ -101,7 +105,8 @@ Elles viennent des reproches les plus fréquents faits aux apps du marché. Elle
 | `PRODUCT.md` | Contexte produit (utilisateurs, positionnement, engagements de marque) |
 | `docs/design-system/` | Ébauches du design system |
 | `assets/logo/` | Mascottes retenues et pistes de logo écartées, en SVG |
-| `site/` | Maquette web de l'app : recherche, réservation, locations, messages, mise en location d'une voiture. Se lance avec la configuration `karly-docs`, à l'adresse `/site/` |
+| `docs/serveur.md` | Le serveur (Supabase) : ce qu'il enregistre, les réglages du tableau de bord, ce qui a été ajouté à la base |
+| `site/` | Maquette web de l'app : recherche, inscription, connexion, réservation, locations, messages, mise en location d'une voiture. Se lance avec la configuration `karly-docs`, à l'adresse `/site/` |
 | `pub/` | Publicité animée de 30 secondes, avec le son. Se lance avec la configuration `karly-docs`, à l'adresse `/pub/` |
 | `netlify.toml` | Publication sur Netlify : le dossier `site/` est mis en ligne à chaque push sur `main` |
 

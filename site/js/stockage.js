@@ -1,7 +1,7 @@
 /* Karly · ce que l'app garde sur l'appareil.
-   - L'état (recherche, profil, locations, messages, voitures mises en location) dans localStorage.
+   - L'état (recherche, copie du profil, locations, messages, voitures mises en location) dans localStorage.
    - Les photos (état des lieux, voitures mises en location) dans IndexedDB, avec leur date et leur heure.
-   Rien ne quitte l'appareil : il n'y a pas encore de serveur. */
+   Le compte et le profil sont enregistrés sur le serveur (serveur.js) ; le reste ne quitte pas encore l'appareil. */
 (function (root) {
   "use strict";
 
@@ -11,7 +11,7 @@
   let memoire = null;
 
   function vide() {
-    return { recherche: {}, compte: null, saisieCompte: null, paiement: null, reservations: [], brouillon: null,
+    return { recherche: {}, compte: null, inscription: null, apresInscription: null, paiement: null, reservations: [], brouillon: null,
       conversations: [], brouillonsMessages: {}, filtreMessages: "tous", voitures: [] };
   }
 
