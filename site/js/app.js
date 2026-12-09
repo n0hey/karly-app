@@ -33,6 +33,7 @@
   let navigue = false;    // devient vrai au premier changement d'écran
   let avisLieu = "";      // message affiché une fois au-dessus des résultats
   let motDePasse = "";    // gardé en mémoire le temps de l'envoyer au serveur, jamais enregistré sur l'appareil
+  let motDePasseEnvoye = ""; // celui que le serveur a reçu à l'inscription, pour savoir s'il a changé depuis
   let fluxMotDePasse = ""; // l'écran pour lequel il a été écrit : il ne passe pas d'un parcours à l'autre
   let codeAccepte = false; // mot de passe oublié : le code a été accepté, il ne sert pas deux fois
   let focusOnglet = false; // vrai quand on vient de changer d'onglet dans Locations
@@ -1067,7 +1068,11 @@
         i.email = email.value.trim(); motDePasse = mdp.value;
         if (!montrerErreurs(erreursInscription(i, "compte"), ["email", "mdp"])) return false;
         /* Le code est déjà parti à cette adresse : on n'en redemande pas un, l'écran suivant le permet. */
-        if (i.envoyeA === i.email) return true;
+        if (i.envoyeA === i.email) {
+          /* Le mot de passe a pu changer depuis l'envoi : le serveur le recevra une fois le code accepté. */
+          if (motDePasse !== motDePasseEnvoye) { i.mdpAConfirmer = true; sauver(); }
+          return true;
+        }
         const r = await K.inscrire(i.email, motDePasse);
         if (moi !== jeton) return false;
         if (r.erreur === "existe") $("#err").innerHTML = avisLien(phraseServeur("existe"), "#/connexion" + queue(suite), "Me connecter");
@@ -1075,7 +1080,8 @@
         else if (r.erreur === "mdp-faible") montrerErreurs({ mdp: phraseServeur(r.erreur) }, ["mdp"]);
         else if (r.erreur) $("#err").innerHTML = erreur(phraseServeur(r.erreur));
         if (r.erreur) return false;
-        i.envoyeA = i.email; i.emailConfirme = r.suite === "connecte"; sauver();
+        motDePasseEnvoye = motDePasse;
+        i.envoyeA = i.email; i.emailConfirme = r.suite === "connecte"; i.mdpAConfirmer = !!r.ancien; sauver();
         return true;
       });
       return;
@@ -1111,7 +1117,8 @@
         if (r.erreur) return false;
         /* Si cette adresse avait déjà été inscrite sans être confirmée, le serveur a gardé l'ancien mot de passe :
            celui qui vient d'être choisi le remplace, maintenant que l'adresse est prouvée. */
-        if (motDePasse) await K.changerMotDePasse(motDePasse);
+        if (motDePasse && i.mdpAConfirmer) await K.changerMotDePasse(motDePasse);
+        delete i.mdpAConfirmer;
         i.emailConfirme = true; motDePasse = ""; sauver();
         return moi === jeton;
       });
@@ -1232,7 +1239,7 @@
       if (r.erreur === "non-confirme") {
         /* Le compte existe mais l'e-mail n'a jamais été confirmé : un nouveau code part, et l'inscription reprend là. */
         const i = etat.inscription && etat.inscription.email === c.email ? etat.inscription : {};
-        etat.inscription = Object.assign(i, { email: c.email, envoyeA: c.email, emailConfirme: false });
+        etat.inscription = Object.assign(i, { email: c.email, envoyeA: c.email, emailConfirme: false, mdpAConfirmer: false });
         sauver();
         await K.renvoyer(c.email);
         if (moi === jeton) location.replace("#/inscription/code" + queue(suite));

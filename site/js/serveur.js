@@ -47,7 +47,9 @@
   }
 
   /* ---------- compte ---------- */
-  /* suite : "code" (un code part par e-mail) ou "connecte" (le serveur ne demande pas de confirmation). */
+  /* suite : "code" (un code part par e-mail) ou "connecte" (le serveur ne demande pas de confirmation).
+     ancien : vrai si cette adresse avait déjà été inscrite sans être confirmée. Le serveur a alors gardé
+     le mot de passe d'avant : il faudra lui donner le nouveau une fois le code accepté. */
   function inscrire(email, motDePasse) {
     return demander(async () => {
       const { data, error } = await client.auth.signUp({ email, password: motDePasse });
@@ -55,7 +57,9 @@
       if (data.session) return { suite: "connecte" };
       /* Adresse déjà inscrite et confirmée : le serveur répond sans erreur, mais sans identité. */
       if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) return { erreur: "existe" };
-      return { suite: "code" };
+      /* Les deux dates viennent du serveur : pour une première inscription, elles se suivent à la seconde. */
+      const cree = Date.parse(data.user && data.user.created_at), envoye = Date.parse(data.user && data.user.confirmation_sent_at);
+      return { suite: "code", ancien: !(envoye - cree < 30000) };
     });
   }
   function confirmer(email, jeton) {
