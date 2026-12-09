@@ -23,40 +23,22 @@ La base contient déjà les tables pour la suite (`voitures`, `conversations`, `
 
 ## Réglages des e-mails dans Supabase
 
-État au 6 décembre 2026.
+État au 9 décembre 2026 : tout est en place.
 
-**Fait**
-- La longueur du code est de 6 chiffres (elle était de 8, l'app en attend 6).
-- Le mot de passe demande 8 caractères au minimum côté serveur aussi, comme dans l'app.
+- **Envoi** : les e-mails partent de la boîte `info@karly.ch` (Infomaniak, serveur `mail.infomaniak.com`, port 587), sous le nom « Karly ». Le mot de passe saisi dans Supabase est un mot de passe d'appareil créé chez Infomaniak pour cet usage. Limite actuelle : 30 e-mails par heure, et un e-mail par minute pour une même personne.
+- **Code** : 6 chiffres, valable une heure.
+- **Mot de passe** : 8 caractères au minimum, côté serveur comme dans l'app.
+- **Adresse du site** : `https://prismatic-lollipop-3e1fd4.netlify.app`. À changer dans Supabase (Authentication → URL Configuration) le jour où le site a son propre nom de domaine.
+- **Modèles d'e-mail** : en français, avec le code et sans lien. Leur texte est dans le dépôt, à recopier dans Supabase (Authentication → Emails → Templates) après chaque changement :
 
-**À faire, dans cet ordre**
+| Modèle Supabase | Fichier | Objet |
+|---|---|---|
+| Confirm signup | `docs/emails/confirmation.html` | Ton code de confirmation Karly |
+| Reset password | `docs/emails/mot-de-passe.html` | Ton code Karly pour changer de mot de passe |
 
-1. **Brancher un service d'envoi d'e-mails (SMTP).** Authentication → Emails → SMTP Settings. Le service fourni par défaut n'écrit qu'aux adresses des membres de l'équipe du projet, se limite à 2 e-mails par heure, et l'offre gratuite interdit de modifier les modèles d'e-mail tant qu'il est utilisé. Pour toute autre adresse, l'app affiche « Karly ne peut pas encore envoyer d'e-mail à cette adresse ».
-2. **Mettre le code dans les e-mails**, une fois le SMTP branché. Authentication → Emails → Templates. Par défaut, Supabase envoie un lien ; l'app attend un code à 6 chiffres. Les deux modèles à changer :
+Le logo des e-mails est chargé depuis le site (`/img/icone-192.png`) : si l'adresse du site change, il faut la changer aussi dans les deux fichiers.
 
-   « Confirm signup », objet « Ton code de confirmation Karly » :
-
-   ```html
-   <h2>Ton code Karly</h2>
-
-   <p>Écris ce code dans l'app pour confirmer ton adresse e-mail :</p>
-   <p style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:24px 0">{{ .Token }}</p>
-
-   <p>Il est valable une heure. Si tu n'as pas créé de compte Karly, ignore cet e-mail.</p>
-   ```
-
-   « Reset password », objet « Ton code Karly pour changer de mot de passe » :
-
-   ```html
-   <h2>Ton code Karly</h2>
-
-   <p>Écris ce code dans l'app pour choisir un nouveau mot de passe :</p>
-   <p style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:24px 0">{{ .Token }}</p>
-
-   <p>Il est valable une heure. Si tu n'as rien demandé, ignore cet e-mail : ton mot de passe ne change pas.</p>
-   ```
-
-3. **Conseillé** : activer la protection contre les mots de passe compromis (Authentication → Sign In / Providers → Email).
+**Conseillé** : activer la protection contre les mots de passe compromis (Authentication → Sign In / Providers → Email).
 
 À savoir : sur l'offre gratuite, un projet sans activité pendant une semaine est mis en pause. Il faut alors le relancer depuis le tableau de bord, sinon l'app répond « Quelque chose n'a pas marché de notre côté ».
 

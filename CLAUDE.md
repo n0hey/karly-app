@@ -106,6 +106,7 @@ Elles viennent des reproches les plus fréquents faits aux apps du marché. Elle
 | `docs/design-system/` | Ébauches du design system |
 | `assets/logo/` | Mascottes retenues et pistes de logo écartées, en SVG |
 | `docs/serveur.md` | Le serveur (Supabase) : ce qu'il enregistre, les réglages du tableau de bord, ce qui a été ajouté à la base |
+| `docs/emails/` | Les e-mails envoyés par le serveur (code de confirmation, mot de passe oublié), à recopier dans Supabase après chaque changement |
 | `site/` | Maquette web de l'app : recherche, inscription, connexion, réservation, locations, messages, mise en location d'une voiture. Se lance avec la configuration `karly-docs`, à l'adresse `/site/` |
 | `pub/` | Publicité animée de 30 secondes, avec le son. Se lance avec la configuration `karly-docs`, à l'adresse `/pub/` |
 | `netlify.toml` | Publication sur Netlify : le dossier `site/` est mis en ligne à chaque push sur `main` |
