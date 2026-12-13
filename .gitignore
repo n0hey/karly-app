@@ -7,3 +7,6 @@ build/
 
 # Cache local du plugin impeccable
 .impeccable/hook.cache.json
+
+# État local de la CLI Netlify (créé par une publication manuelle)
+.netlify/
