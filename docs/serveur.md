@@ -21,22 +21,24 @@ La base contient déjà les tables pour la suite (`voitures`, `conversations`, `
 | `site/js/vendor/supabase.js` | La bibliothèque supabase-js (version 2.119.2, licence MIT), copiée dans le dépôt pour que le site se charge sans dépendre d'un autre serveur. |
 | `site/js/serveur.js` | Tout ce que l'app demande au serveur : inscrire, confirmer le code, connecter, déconnecter, mot de passe oublié, lire et enregistrer le profil, supprimer le compte. Chaque demande répond par un résultat ou par un code d'erreur court, traduit en phrase dans `app.js`. |
 
-## Réglages à faire dans le tableau de bord Supabase
+## Réglages des e-mails dans Supabase
 
-Ces réglages ne peuvent pas être faits depuis le dépôt. Sans eux, l'inscription ne marche que pour les adresses de l'équipe.
+État au 9 décembre 2026 : tout est en place.
 
-1. **Mettre le code dans les e-mails.** Authentication → Emails → Templates. Par défaut, Supabase envoie un lien ; l'app attend un code à 6 chiffres. Dans « Confirm signup » et dans « Reset password », remplacer le contenu par un texte qui contient `{{ .Token }}`, par exemple :
+- **Envoi** : les e-mails partent de la boîte `info@karly.ch` (Infomaniak, serveur `mail.infomaniak.com`, port 587), sous le nom « Karly ». Le mot de passe saisi dans Supabase est un mot de passe d'appareil créé chez Infomaniak pour cet usage. Limite actuelle : 30 e-mails par heure, et un e-mail par minute pour une même personne.
+- **Code** : 6 chiffres, valable une heure.
+- **Mot de passe** : 8 caractères au minimum, côté serveur comme dans l'app.
+- **Adresse du site** : `https://prismatic-lollipop-3e1fd4.netlify.app`. À changer dans Supabase (Authentication → URL Configuration) le jour où le site a son propre nom de domaine.
+- **Modèles d'e-mail** : en français, avec le code et sans lien. Leur texte est dans le dépôt, à recopier dans Supabase (Authentication → Emails → Templates) après chaque changement :
 
-   ```html
-   <h2>Ton code Karly</h2>
-   <p>Écris ce code dans l'app pour continuer :</p>
-   <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
-   <p>Si tu n'as rien demandé, ignore cet e-mail.</p>
-   ```
+| Modèle Supabase | Fichier | Objet |
+|---|---|---|
+| Confirm signup | `docs/emails/confirmation.html` | Ton code de confirmation Karly |
+| Reset password | `docs/emails/mot-de-passe.html` | Ton code Karly pour changer de mot de passe |
 
-2. **Brancher un vrai service d'envoi d'e-mails (SMTP).** Authentication → Emails → SMTP Settings. Le service d'envoi fourni par défaut n'écrit qu'aux adresses des membres de l'équipe du projet et se limite à quelques e-mails par heure. Pour toute autre adresse, l'app affiche « Karly ne peut pas encore envoyer d'e-mail à cette adresse ».
-3. **Vérifier la longueur du code** : Authentication → Sign In / Providers → Email → « Email OTP Length » doit valoir 6.
-4. **Conseillé** : activer la protection contre les mots de passe compromis (Authentication → Sign In / Providers → Email).
+Le logo des e-mails est chargé depuis le site (`/img/icone-192.png`) : si l'adresse du site change, il faut la changer aussi dans les deux fichiers.
+
+**Conseillé** : activer la protection contre les mots de passe compromis (Authentication → Sign In / Providers → Email).
 
 À savoir : sur l'offre gratuite, un projet sans activité pendant une semaine est mis en pause. Il faut alors le relancer depuis le tableau de bord, sinon l'app répond « Quelque chose n'a pas marché de notre côté ».
 

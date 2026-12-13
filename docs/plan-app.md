@@ -114,12 +114,14 @@ Une question par écran, avec la progression, l'étape (« Étape 2 sur 5 ») et
 1. **E-mail et mot de passe** (8 caractères au minimum).
 2. **Confirmation de l'e-mail** par un code à 6 chiffres, avec « Recevoir un nouveau code ». Une fois l'e-mail confirmé, on ne revient plus sur ces deux étapes.
 3. **Prénom et nom.** Seul le prénom est visible par les autres membres.
-4. **Date de naissance.** Il faut avoir 18 ans. Elle reste privée.
+4. **Date de naissance.** Il faut avoir 18 ans. L'écran ne le dit que si la date choisie donne moins de 18 ans, dès qu'elle est complète, avec la date à partir de laquelle l'inscription sera possible. Elle reste privée.
 5. **Usage** : louer une voiture, mettre ma voiture en location, ou les deux. Rien n'est coché d'avance.
 
 Aucun document n'est demandé à l'inscription. Le permis de conduire et la pièce d'identité sont demandés avant la première location, le permis de circulation avant la mise en ligne d'une voiture.
 
 Qui choisit de mettre sa voiture en location (ou « les deux ») arrive directement sur la première étape de la mise en ligne, avec le bouton « Passer cette étape ». S'il passe sans avoir rien écrit, aucune annonce vide n'est gardée.
+
+Le premier écran n'a pas de phrase d'introduction : le titre, les deux champs et le bouton suffisent.
 
 À chaque étape validée, une petite voiture bleu nuit traverse le bouton de gauche à droite et laisse une coche verte, puis l'étape suivante s'ouvre. Si la personne a demandé moins de mouvement, la coche s'affiche sans trajet. L'animation ne joue jamais sur une erreur.
 

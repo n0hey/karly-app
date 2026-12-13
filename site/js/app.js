@@ -33,6 +33,7 @@
   let navigue = false;    // devient vrai au premier changement d'écran
   let avisLieu = "";      // message affiché une fois au-dessus des résultats
   let motDePasse = "";    // gardé en mémoire le temps de l'envoyer au serveur, jamais enregistré sur l'appareil
+  let motDePasseEnvoye = ""; // celui que le serveur a reçu à l'inscription, pour savoir s'il a changé depuis
   let fluxMotDePasse = ""; // l'écran pour lequel il a été écrit : il ne passe pas d'un parcours à l'autre
   let codeAccepte = false; // mot de passe oublié : le code a été accepté, il ne sert pas deux fois
   let focusOnglet = false; // vrai quand on vient de changer d'onglet dans Locations
@@ -1004,7 +1005,7 @@
       <span class="tuile">${ic(ICONES_INSCRIPTION[etape])}</span>
       <p class="pas">Étape ${k + 1} sur ${etapes.length}</p>
       <h1 class="t-1" id="titre" tabindex="-1">${titre}</h1>
-      <p class="muted">${texte}</p>`;
+      ${texte ? `<p class="muted">${texte}</p>` : ""}`;
     const pied = (libelle) => `<div id="err"></div>
       <div class="pied">${arriere ? `<a class="arriere" href="${esc(arriere[0])}" aria-label="${esc(arriere[1])}">${ic("fleche")}</a>` : ""}
       <button class="k-btn" id="continuer">${esc(dernier ? "Terminer l'inscription" : libelle)}${ic("fleche")}</button></div>`;
@@ -1055,7 +1056,7 @@
     });
 
     if (etape === "compte") {
-      ecran("Crée ton compte", "Ton e-mail et un mot de passe suffisent pour commencer. Le permis et les autres documents ne sont demandés que plus tard, au moment de louer.",
+      ecran("Crée ton compte", "",
         `${champ("email", "E-mail", 'type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120"')}
         ${champMotDePasse("Mot de passe", "new-password", MDP_MIN + " caractères au minimum.")}`,
         "Créer mon compte",
@@ -1067,7 +1068,11 @@
         i.email = email.value.trim(); motDePasse = mdp.value;
         if (!montrerErreurs(erreursInscription(i, "compte"), ["email", "mdp"])) return false;
         /* Le code est déjà parti à cette adresse : on n'en redemande pas un, l'écran suivant le permet. */
-        if (i.envoyeA === i.email) return true;
+        if (i.envoyeA === i.email) {
+          /* Le mot de passe a pu changer depuis l'envoi : le serveur le recevra une fois le code accepté. */
+          if (motDePasse !== motDePasseEnvoye) { i.mdpAConfirmer = true; sauver(); }
+          return true;
+        }
         const r = await K.inscrire(i.email, motDePasse);
         if (moi !== jeton) return false;
         if (r.erreur === "existe") $("#err").innerHTML = avisLien(phraseServeur("existe"), "#/connexion" + queue(suite), "Me connecter");
@@ -1075,7 +1080,8 @@
         else if (r.erreur === "mdp-faible") montrerErreurs({ mdp: phraseServeur(r.erreur) }, ["mdp"]);
         else if (r.erreur) $("#err").innerHTML = erreur(phraseServeur(r.erreur));
         if (r.erreur) return false;
-        i.envoyeA = i.email; i.emailConfirme = r.suite === "connecte"; sauver();
+        motDePasseEnvoye = motDePasse;
+        i.envoyeA = i.email; i.emailConfirme = r.suite === "connecte"; i.mdpAConfirmer = !!r.ancien; sauver();
         return true;
       });
       return;
@@ -1111,7 +1117,8 @@
         if (r.erreur) return false;
         /* Si cette adresse avait déjà été inscrite sans être confirmée, le serveur a gardé l'ancien mot de passe :
            celui qui vient d'être choisi le remplace, maintenant que l'adresse est prouvée. */
-        if (motDePasse) await K.changerMotDePasse(motDePasse);
+        if (motDePasse && i.mdpAConfirmer) await K.changerMotDePasse(motDePasse);
+        delete i.mdpAConfirmer;
         i.emailConfirme = true; motDePasse = ""; sauver();
         return moi === jeton;
       });
@@ -1133,7 +1140,7 @@
       const liste = (nom, libelle, auto, choix) => `<label class="k-field"><span>${libelle}</span><select id="${nom}" autocomplete="${auto}" aria-describedby="e-naissance"><option value="">–</option>
         ${choix.map(([v, t]) => `<option value="${v}"${String(i[nom] || "") === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
       const suiteDe = (n, depuis, pas) => Array.from({ length: n }, (x, r) => depuis + r * pas);
-      ecran("Quelle est ta date de naissance&nbsp;?", "Il faut avoir " + AGE_COMPTE + " ans pour utiliser Karly.",
+      ecran("Quelle est ta date de naissance&nbsp;?", "",
         `<fieldset id="c-naissance"><legend class="k-legend">Date de naissance</legend>
           <div class="naissance">${liste("jour", "Jour", "bday-day", suiteDe(31, 1, 1).map((n) => [n, n]))}
             ${liste("mois", "Mois", "bday-month", MOIS.map((nom, r) => [r + 1, nom]))}
@@ -1146,7 +1153,10 @@
         $("#e-naissance").innerHTML = pb ? erreur(pb) : "";
         listes.forEach((l) => { l.parentNode.classList.toggle("err", !!pb); if (pb) l.setAttribute("aria-invalid", "true"); else l.removeAttribute("aria-invalid"); });
       };
-      listes.forEach((l) => l.addEventListener("change", () => { i[l.id] = l.value; sauver(); marquer(""); }));
+      /* L'âge minimum ne se dit que si la date choisie donne moins de 18 ans, et dès qu'elle est complète. */
+      const tropJeune = () => { const d = dateNaissance(i); return d && majeurLe(d) > new Date() ? erreursInscription(i, "naissance").naissance : ""; };
+      listes.forEach((l) => l.addEventListener("change", () => { i[l.id] = l.value; sauver(); marquer(tropJeune()); }));
+      marquer(tropJeune());
       envoi(() => {
         const pb = erreursInscription(i, "naissance").naissance || "";
         marquer(pb);
@@ -1232,7 +1242,7 @@
       if (r.erreur === "non-confirme") {
         /* Le compte existe mais l'e-mail n'a jamais été confirmé : un nouveau code part, et l'inscription reprend là. */
         const i = etat.inscription && etat.inscription.email === c.email ? etat.inscription : {};
-        etat.inscription = Object.assign(i, { email: c.email, envoyeA: c.email, emailConfirme: false });
+        etat.inscription = Object.assign(i, { email: c.email, envoyeA: c.email, emailConfirme: false, mdpAConfirmer: false });
         sauver();
         await K.renvoyer(c.email);
         if (moi === jeton) location.replace("#/inscription/code" + queue(suite));

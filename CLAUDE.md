@@ -42,6 +42,7 @@ Ne pas trancher ces points à la place de l'utilisateur. Poser la question si un
 - **Remise des clés** : en main propre, boîte à clés, ou ouverture par le téléphone (demande du matériel dans les voitures). L'interface doit pouvoir accueillir les trois.
 - **Marché** : la Suisse est supposée (francs suisses, TWINT), à confirmer.
 - **Tutoiement ou vouvoiement** dans les textes de l'app.
+- **Animation du bouton de l'inscription** : garder la petite voiture, ou la remplacer par une des trois pistes de `docs/design-system/boutons-inscription.html` (le feu vert, le clignotant, le compteur). Le feu vert demanderait deux nouvelles couleurs dans le design system.
 - **Réservation immédiate ou sur demande** : la différence est retirée de la recherche. La garder sur la fiche et dans la réservation, ou n'avoir plus qu'un seul mode de réservation ?
 
 Quand un point est tranché, le déplacer dans « Décisions prises ».
@@ -106,6 +107,7 @@ Elles viennent des reproches les plus fréquents faits aux apps du marché. Elle
 | `docs/design-system/` | Ébauches du design system |
 | `assets/logo/` | Mascottes retenues et pistes de logo écartées, en SVG |
 | `docs/serveur.md` | Le serveur (Supabase) : ce qu'il enregistre, les réglages du tableau de bord, ce qui a été ajouté à la base |
+| `docs/emails/` | Les e-mails envoyés par le serveur (code de confirmation, mot de passe oublié), à recopier dans Supabase après chaque changement |
 | `site/` | Maquette web de l'app : recherche, inscription, connexion, réservation, locations, messages, mise en location d'une voiture. Se lance avec la configuration `karly-docs`, à l'adresse `/site/` |
 | `pub/` | Publicité animée de 30 secondes, avec le son. Se lance avec la configuration `karly-docs`, à l'adresse `/pub/` |
 | `netlify.toml` | Publication sur Netlify : le dossier `site/` est mis en ligne à chaque push sur `main` |
