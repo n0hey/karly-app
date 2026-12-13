@@ -20,7 +20,7 @@ L'objectif est une application complète : locataires et propriétaires, sur mob
 ### Web : les mêmes pages, en haut de l'écran
 
 - **À gauche** : le menu ☰ (comme sur Amazon), puis le nom « karly » écrit, puis les onglets en toutes lettres : Rechercher, Locations, Messages.
-- **À droite** : le bouton « Louer ma voiture », qui correspond à l'onglet Ajouter, puis la pastille du profil.
+- **À droite** : le bouton « Louer ma voiture », qui correspond à l'onglet Ajouter, puis la pastille du profil. Dès qu'au moins une voiture du compte est en ligne, ce bouton devient « Mes voitures ».
 - **Le menu ☰** ouvre un panneau latéral avec tout :
   - Rechercher, Locations, Messages ;
   - Louer ma voiture, Mes voitures ;
@@ -197,7 +197,9 @@ Le compte est créé sur le serveur (Supabase, voir [serveur.md](serveur.md)) : 
 - Un message qui propose de payer hors de Karly déclenche un avertissement : ce paiement n'est pas protégé.
 - « Archiver la conversation » la range dans le filtre Archivés, sans rien effacer. On la ressort avec « Désarchiver la conversation ».
 
-Une conversation s'ouvre aussi depuis la fiche voiture (« Poser une question ») et depuis la carte de la location.
+Une conversation s'ouvre aussi depuis la fiche voiture (« Poser une question »), depuis la carte de la location, et pour le propriétaire depuis une réservation de sa voiture (« Écrire à … »).
+
+Dans la maquette, les messages à propos d'une voiture mise en ligne par un membre arrivent vraiment à son propriétaire (serveur Supabase). Ceux à propos des voitures d'exemple restent sur l'appareil, avec une réponse d'exemple écrite par la maquette.
 
 ### 2.5 Ajouter (propriétaire)
 
@@ -211,7 +213,7 @@ Une conversation s'ouvre aussi depuis la fiche voiture (« Poser une question »
 - Le bouton : « Mettre ma voiture en ligne ».
 
 **A2. Mise en ligne.** Des étapes courtes, enregistrées au fur et à mesure pour pouvoir reprendre plus tard. Il faut être connecté : le permis de circulation est comparé au nom du compte.
-0. **Le permis de circulation.** Une photo du recto, lue sur l'appareil (la photo n'est envoyée nulle part). Elle remplit l'étape suivante : plaque, marque et modèle, année de 1re mise en circulation, nombre de places, et l'énergie ou « utilitaire » quand le permis les porte. Le détenteur inscrit sur le permis doit être le titulaire du compte (prénom et nom) ; sinon, la mise en ligne est bloquée et l'écran propose de reprendre la photo ou de corriger son nom dans le profil. Si la lecture ne démarre pas (hors ligne à la première utilisation), la photo est gardée et on peut réessayer.
+0. **Le permis de circulation.** Une photo du recto, lue sur l'appareil (la photo n'est envoyée nulle part). Elle remplit l'étape suivante : plaque, marque et modèle, année de 1re mise en circulation, nombre de places, et l'énergie ou « utilitaire » quand le permis les porte. Le détenteur inscrit sur le permis doit être le titulaire du compte (prénom et nom) ; sinon, la mise en ligne est bloquée et l'écran propose de reprendre la photo ou de corriger son nom dans le profil. Pendant la phase de test, cette étape est facultative : un permis à un autre nom est seulement signalé, et tout peut se remplir à la main. Si la lecture ne démarre pas (hors ligne à la première utilisation), la photo est gardée et on peut réessayer.
 1. La plaque et le modèle, l'année et le kilométrage. Les champs lus sur le permis portent « Lu sur ton permis : vérifie » et restent modifiables ; une nouvelle photo n'écrase pas ce que le propriétaire a corrigé.
 2. Les photos guidées : extérieur, intérieur, coffre.
 3. Le lieu de stationnement et les instructions. L'adresse reste cachée jusqu'à la confirmation.

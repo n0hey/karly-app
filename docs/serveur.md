@@ -6,12 +6,36 @@ Karly utilise Supabase : le projet `karly`, hébergé à Zurich (région `eu-cen
 
 | Sur le serveur | Encore sur l'appareil seulement |
 |---|---|
-| Le compte : e-mail, mot de passe, confirmation de l'e-mail | Les locations et les réservations |
-| Le profil : prénom (public), nom, date de naissance et usage (privés) | Les messages |
-| | Les voitures mises en location et leurs photos |
-| | Les photos d'état des lieux, le moyen de paiement choisi |
+| Le compte : e-mail, mot de passe, confirmation de l'e-mail | L'annonce tant qu'elle n'est pas publiée (brouillon) |
+| Le profil : prénom (public), nom, date de naissance et usage (privés) | La photo du permis de circulation et ce qui y a été lu |
+| Les voitures publiées et leurs photos (dossier de stockage `voitures`, public) | Les photos d'état des lieux |
+| La plaque et les instructions d'accès (`voitures_privees`, visibles du seul propriétaire) | Le moyen de paiement choisi |
+| Les réservations entre membres, leur suivi (départ, retour, annulation) | Les voitures d'exemple de `donnees/voitures.json`, leurs locations et leurs messages |
+| Les conversations et les messages entre membres | |
 
-La base contient déjà les tables pour la suite (`voitures`, `conversations`, `messages`, `documents`) ; le site ne les utilise pas encore.
+La table `documents` existe déjà pour la suite ; le site ne l'utilise pas encore.
+
+## Phase de test
+
+`phaseTest: true` dans `site/js/config.js` ouvre l'app aux essais entre membres :
+
+- toute réservation est acceptée d'office, même sur une voiture « sur demande » (la fonction `reserver` enregistre toujours le statut `confirmee`) ;
+- la photo du permis de circulation est facultative, un permis à un autre nom est signalé sans bloquer, et la plaque peut rester vide ;
+- aucune vérification d'identité ni de permis de conduire n'est demandée ;
+- le paiement n'est pas actif : rien n'est débité.
+
+Avant l'ouverture, passer `phaseTest` à `false` et revoir la fonction `reserver` (réservation sur demande, accord du propriétaire).
+
+Ce que l'app fait avec le serveur pendant la phase de test :
+
+- **Publier une voiture** envoie l'annonce dans `voitures`, la plaque et les instructions dans `voitures_privees`, et jusqu'à trois photos dans `voitures/{membre}/{voiture}/{0,1,2}.jpg`. Mettre en pause, remettre en ligne et supprimer passent aussi par le serveur.
+- **La recherche** montre les voitures d'exemple et celles des membres. Une recherche restée ouverte se met à jour toutes les 30 secondes ; la fiche d'une voiture de membre est relue à chaque ouverture.
+- **Réserver** une voiture de membre appelle `reserver`. Deux réservations qui se chevauchent sont refusées par la base (contrainte `reservations_sans_chevauchement`) ; la fiche affiche « Déjà réservée à ces dates ».
+- **Le suivi** (état des lieux de départ et de retour, annulation) passe par `suivre_reservation`. Le locataire fait avancer sa location ; le propriétaire ne peut que l'annuler tant qu'elle n'a pas commencé. Les écrans Locations, la fiche d'une location et Mes voitures se relisent toutes les 15 secondes.
+- **Les messages** : le premier message à propos d'une voiture crée la conversation (`envoyer_message`). Le propriétaire peut écrire au locataire depuis une réservation (`ouvrir_conversation`). Une conversation ouverte se relit toutes les 4 secondes, la liste toutes les 8 secondes.
+- Toute demande au serveur abandonne après 15 secondes (une minute pour un envoi) : l'app affiche alors une erreur au lieu d'attendre sans fin.
+
+Les photos d'état des lieux restent sur le téléphone du locataire : le propriétaire voit seulement que la location est en cours, puis terminée.
 
 ## Comment le site lui parle
 
@@ -19,7 +43,8 @@ La base contient déjà les tables pour la suite (`voitures`, `conversations`, `
 |---|---|
 | `site/js/config.js` | L'adresse du projet et sa clé publique. Cette clé est faite pour être publiée : ce sont les règles d'accès de la base qui protègent les données. Aucune clé secrète ne doit entrer dans le dépôt. |
 | `site/js/vendor/supabase.js` | La bibliothèque supabase-js (version 2.119.2, licence MIT), copiée dans le dépôt pour que le site se charge sans dépendre d'un autre serveur. |
-| `site/js/serveur.js` | Tout ce que l'app demande au serveur : inscrire, confirmer le code, connecter, déconnecter, mot de passe oublié, lire et enregistrer le profil, supprimer le compte. Chaque demande répond par un résultat ou par un code d'erreur court, traduit en phrase dans `app.js`. |
+| `site/js/serveur.js` | Tout ce que l'app demande au serveur : le compte et le profil (inscrire, confirmer le code, connecter, déconnecter, mot de passe oublié, supprimer le compte), les voitures (publier, mettre en pause, supprimer, lire celles en ligne), les réservations et les messages. Chaque demande répond par un résultat ou par un code d'erreur court, traduit en phrase dans `app.js`. |
+| `tests/fixtures/faux-serveur.js` | Un faux serveur en mémoire qui remplace `serveur.js` dans les tests automatiques. |
 
 ## Réglages à faire dans le tableau de bord Supabase
 
@@ -86,3 +111,12 @@ grant execute on function public.enregistrer_profil(text, text, date, text) to a
 ```
 
 Le reste de la base (tables, règles d'accès, fonction `supprimer_mon_compte`) vient de la migration `comptes_profils_messages`, qui n'est pas encore copiée dans le dépôt.
+
+## Ce qui a été ajouté à la base pour la phase de test
+
+Migrations appliquées le 13 décembre 2026, copiées dans `supabase/migrations/` :
+
+- `20261213_phase_de_test_partage.sql` : la colonne `voitures.km_jour` ; la table `reservations` (lisible par le locataire et le propriétaire seulement, sans chevauchement possible pour une même voiture) ; les fonctions `reserver`, `suivre_reservation`, `creneaux_pris` (les dates prises d'une voiture, sans dire par qui) et `ouvrir_conversation`.
+- `20261213_voitures_privees.sql` : la table `voitures_privees` (plaque et instructions d'accès), lisible et modifiable par le seul propriétaire.
+
+Les fonctions sont en `security definer` : elles vérifient elles-mêmes qui appelle. L'outil de conseil de Supabase les signale pour cette raison ; c'est voulu.

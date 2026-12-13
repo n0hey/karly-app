@@ -12,7 +12,9 @@
 
   function vide() {
     return { recherche: {}, compte: null, inscription: null, apresInscription: null, paiement: null, reservations: [], brouillon: null,
-      conversations: [], brouillonsMessages: {}, filtreMessages: "tous", voitures: [] };
+      conversations: [], brouillonsMessages: {}, filtreMessages: "tous", voitures: [],
+      /* Copies de ce que le serveur a renvoyé, pour s'afficher hors ligne. */
+      partagees: [], conversationsServeur: [], messagesServeur: {}, reservationsProprio: [] };
   }
 
   function lire() {
@@ -20,7 +22,8 @@
     let lu = null;
     try { lu = JSON.parse(root.localStorage.getItem(CLE)); } catch (e) { lu = null; }
     memoire = Object.assign(vide(), lu && typeof lu === "object" ? lu : {});
-    ["reservations", "conversations", "voitures"].forEach((c) => { if (!Array.isArray(memoire[c])) memoire[c] = []; });
+    ["reservations", "conversations", "voitures", "partagees", "conversationsServeur", "reservationsProprio"].forEach((c) => { if (!Array.isArray(memoire[c])) memoire[c] = []; });
+    if (!memoire.messagesServeur || typeof memoire.messagesServeur !== "object") memoire.messagesServeur = {};
     if (!memoire.brouillonsMessages || typeof memoire.brouillonsMessages !== "object") memoire.brouillonsMessages = {};
     if (!memoire.recherche || typeof memoire.recherche !== "object") memoire.recherche = {};
     return memoire;

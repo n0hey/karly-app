@@ -48,10 +48,14 @@ test.after(async () => {
   if (dossier) fs.rmSync(dossier, { recursive: true, force: true });
 });
 
-/* Une page avec un compte connecté (ou sans), sans service worker ni serveur, et un état de départ au choix. */
-async function ouvrir({ compte = COMPTE, etat = {}, bloquer = [] } = {}) {
+/* Une page avec un compte connecté (ou sans), sans service worker ni serveur, et un état de départ au choix.
+   phaseTest : la phase de test de config.js (permis facultatif). Arrêtée par défaut, pour vérifier les contrôles de l'ouverture. */
+async function ouvrir({ compte = COMPTE, etat = {}, bloquer = [], phaseTest = false, fauxServeur = false } = {}) {
   const ctx = await navigateur.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
-  await ctx.route("**/js/serveur.js", (r) => r.abort());
+  /* Sans serveur, ou avec le faux serveur en mémoire de tests/fixtures. */
+  if (fauxServeur) await ctx.route("**/js/serveur.js", (r) => r.fulfill({ path: path.join(__dirname, "fixtures", "faux-serveur.js"), contentType: "text/javascript" }));
+  else await ctx.route("**/js/serveur.js", (r) => r.abort());
+  await ctx.route("**/js/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: "window.KarlyConfig = { phaseTest: " + phaseTest + " };" }));
   for (const motif of bloquer) await ctx.route(motif, (r) => r.abort());
   await ctx.addInitScript((depart) => {
     if (!sessionStorage.getItem("pose")) { localStorage.setItem("karly.v1", JSON.stringify(depart)); sessionStorage.setItem("pose", "1"); }
@@ -69,7 +73,7 @@ async function commencer(page) {
 }
 async function photographier(page, image) {
   await page.setInputFiles("#photo-permis", image);
-  await page.waitForSelector("#lecture .k-notice.ok, #lecture .k-notice.err", { timeout: 60000 });
+  await page.waitForSelector("#lecture .k-notice.ok, #lecture .k-notice.warn, #lecture .k-notice.err", { timeout: 60000 });
 }
 
 test("sans compte, la mise en ligne demande d'abord un compte", async () => {
@@ -159,6 +163,109 @@ test("une voiture publiée avant ce changement redemande le permis et quitte la 
   await page.click("text=Reprendre la mise en ligne");
   await page.waitForSelector("#photo-permis");
   assert.match(page.url(), /\/permis$/);
+  assert.deepEqual(erreurs, []);
+  await ctx.close();
+});
+
+/* ---------- phase de test ---------- */
+
+test("phase de test : sans photo du permis, on remplit l'annonce à la main", async () => {
+  const { ctx, page, erreurs } = await ouvrir({ phaseTest: true });
+  await commencer(page);
+  assert.match(await texte(page, "main"), /Phase de test : la photo est facultative/);
+  await page.click("#continuer");
+  await page.waitForSelector("#plaque");
+  assert.match(page.url(), /\/voiture$/);
+  /* La plaque est facultative, le reste est demandé. */
+  await page.fill("#modele", "Fiat Panda");
+  await page.click("text=Continuer vers les photos");
+  assert.equal(await texte(page, "#e-plaque"), "");
+  assert.match(await texte(page, "#e-annee"), /année/);
+  assert.deepEqual(erreurs, []);
+  await ctx.close();
+});
+
+test("phase de test : un permis au nom d'un autre est signalé sans bloquer, et la lecture sert quand même", async () => {
+  const { ctx, page, erreurs } = await ouvrir({ phaseTest: true });
+  await commencer(page);
+  await photographier(page, images.autre);
+  assert.match(await texte(page, "#lecture"), /Ton nom n'a pas été trouvé sur ce permis/);
+  assert.equal(await page.isVisible("#continuer"), true);
+  await page.click("#continuer");
+  await page.waitForSelector("#plaque");
+  assert.equal(await page.inputValue("#modele"), "Volkswagen Golf 1.5 TSI");
+  assert.deepEqual(erreurs, []);
+  await ctx.close();
+});
+
+test("le bouton de l'en-tête devient « Mes voitures » dès qu'une voiture est en ligne", async () => {
+  const voiture = (statut, synchro) => ({ id: "m" + statut, statut, creeLe: "2026-12-01T10:00:00.000Z", synchroLe: synchro ? "2026-12-01T10:00:00.000Z" : undefined,
+    permis: null, lu: {}, plaque: "", modele: "Fiat Panda", annee: "2015", km: "80000", type: "citadine", boite: "manuelle", energie: "Essence", places: "4",
+    photos: {}, photosServeur: { 0: true }, ville: "lausanne", villeNom: "Lausanne", quartier: "Flon", instructions: "", cles: "main", prix: "50",
+    mode: "immediate", delai: "", kmJour: "100", ageMin: "21", animaux: false, etranger: false });
+  for (const [voitures, libelle, lien] of [
+    [[], "Louer ma voiture", /#\/ajouter$/],
+    [[voiture("brouillon", false)], "Louer ma voiture", /#\/ajouter$/],
+    [[voiture("pause", true)], "Louer ma voiture", /#\/ajouter$/],
+    [[voiture("en_ligne", false)], "Louer ma voiture", /#\/ajouter$/],
+    [[voiture("en_ligne", true)], "Mes voitures", /#\/ajouter\/voitures$/],
+  ]) {
+    const { ctx, page, erreurs } = await ouvrir({ phaseTest: true, etat: { voitures } });
+    await page.goto(adresse + "#/");
+    await page.waitForSelector(".top .louer", { state: "attached" });
+    assert.equal(await texte(page, ".top .louer"), libelle, JSON.stringify(voitures.map((v) => v.statut)));
+    assert.match(await page.getAttribute(".top .louer", "href"), lien);
+    assert.deepEqual(erreurs, []);
+    await ctx.close();
+  }
+});
+
+/* ---------- entre membres, avec le faux serveur ---------- */
+
+test("phase de test : écrire au propriétaire d'une voiture de membre, lire sa réponse, puis réserver", async () => {
+  const { ctx, page, erreurs } = await ouvrir({ phaseTest: true, fauxServeur: true });
+  await page.goto(adresse + "#/voiture/mpaul");
+  await page.waitForSelector("#barre a.k-btn");
+  assert.match(await texte(page, "main"), /Phase de test : les demandes sont acceptées d'office/);
+  assert.equal(await texte(page, "#barre a.k-btn"), "Réserver cette voiture");
+
+  /* Premier message : la conversation se crée. Hors ligne, le texte reste dans le champ. */
+  await page.click("text=Poser une question");
+  await page.waitForSelector("#msg");
+  assert.match(await texte(page, "main"), /Propriétaire : Paul/);
+  await page.fill("#msg", "Bonjour Paul, la voiture a-t-elle des chaînes ?");
+  await page.evaluate(() => { window.fauxServeur.panne = true; });
+  await page.click("#envoyer");
+  await page.waitForSelector("#e-msg .k-error");
+  assert.equal(await page.inputValue("#msg"), "Bonjour Paul, la voiture a-t-elle des chaînes ?");
+  await page.evaluate(() => { window.fauxServeur.panne = false; });
+  await page.click("#envoyer");
+  await page.waitForURL(/#\/messages\/c-conv-1$/);
+  await page.waitForFunction(() => /des chaînes/.test(document.querySelector("#fil").textContent));
+  assert.equal(await page.inputValue("#msg"), "");
+
+  /* Paul répond : la réponse s'affiche sans recharger. */
+  await page.evaluate(() => window.fauxServeur.repondre("Oui, elles sont dans le coffre."));
+  await page.waitForFunction(() => /dans le coffre/.test(document.querySelector("#fil").textContent), null, { timeout: 10000 });
+  await page.click("text=Tous les messages");
+  await page.waitForSelector('a[href="#/messages/c-conv-1"]');
+  assert.match(await texte(page, 'a[href="#/messages/c-conv-1"]'), /Peugeot 208 de Paul.*Propriétaire : Paul.*dans le coffre/);
+
+  /* La réservation passe par le serveur et est confirmée d'office. */
+  await page.goto(adresse + "#/voiture/mpaul");
+  await page.waitForSelector("#barre a.k-btn");
+  await page.click("#barre a.k-btn");
+  await page.check("input[name=protection] >> nth=0");
+  await page.click("text=Continuer avec ces options");
+  await page.check("input[name=moyen] >> nth=0");
+  await page.click("text=Continuer vers le récapitulatif");
+  await page.waitForSelector("#confirmer");
+  assert.match(await texte(page, "main"), /d'habitude « sur demande », mais la demande est acceptée d'office/);
+  await page.click("#confirmer");
+  await page.waitForURL(/#\/location\//);
+  assert.match(await texte(page, "main"), /Confirmée/);
+  const serveur = await page.evaluate(() => window.fauxServeur.reservations.map((r) => [r.voiture, r.statut]));
+  assert.deepEqual(serveur, [["mpaul", "confirmee"]]);
   assert.deepEqual(erreurs, []);
   await ctx.close();
 });

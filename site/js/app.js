@@ -11,6 +11,8 @@
   const M = window.KarlyMascotte;
   const S = window.KarlyStockage;
   const LP = window.KarlyPermis;
+  /* Phase de test (config.js) : réservations acceptées d'office, permis de circulation facultatif, aucune vérification. */
+  const TEST = !!(window.KarlyConfig && window.KarlyConfig.phaseTest);
   const etat = S.lire();
   /* Si le fichier du serveur n'a pas pu être chargé, chaque demande échoue proprement au lieu de planter. */
   const K = window.KarlyServeur || new Proxy({}, { get: (o, nom) => nom === "pret" ? () => false : nom === "surDeconnexion" ? () => {} : () => Promise.resolve({ erreur: "indisponible" }) });
@@ -119,6 +121,50 @@
     }
     return enCours;
   }
+  /* ---------- voitures en ligne des membres (serveur) ----------
+     Gardées aussi sur l'appareil : la recherche et les fiches restent consultables hors ligne.
+     Renvoie une promesse qui ne rejette jamais ; elle vaut true si la liste a changé. */
+  let partageesLe = 0, partageesEnCours = null;
+  function rafraichirPartagees(force) {
+    if (!K.pret()) return Promise.resolve(false);
+    if (!force && Date.now() - partageesLe < 20000) return Promise.resolve(false);
+    if (!partageesEnCours) {
+      partageesEnCours = K.voituresEnLigne().then((r) => {
+        partageesEnCours = null;
+        if (r.erreur) return false;
+        partageesLe = Date.now();
+        const avant = JSON.stringify(etat.partagees || []);
+        etat.partagees = r.voitures;
+        if (JSON.stringify(r.voitures) === avant) return false;
+        sauver();
+        return true;
+      });
+    }
+    return partageesEnCours;
+  }
+  /* Une voiture d'un membre, sous la forme d'une voiture du catalogue. */
+  function ligneVersVoiture(l, d) {
+    const ville = d.villes.find((x) => x.id === l.ville) || d.villes[0];
+    const moi = !!(etat.compte && etat.compte.id === l.proprietaire);
+    return {
+      id: l.id, partagee: true, aMoi: moi, proprietaireId: l.proprietaire, prenom: moi ? etat.compte.prenom : l.prenom || "",
+      modele: l.modele, annee: l.annee, type: l.type, forme: l.type === "utilitaire" ? "fourgon" : "voiture", couleur: "",
+      ville: ville.id, villeNom: ville.nom, quartier: l.quartier, lat: ville.lat, lon: ville.lon,
+      prixJour: l.prix_jour, caution: CAUTIONS[l.type] || CAUTIONS.citadine, places: l.places, boite: l.boite, energie: l.energie,
+      mode: l.mode, delaiReponseH: l.delai_h, proprietaire: "particulier", cles: l.cles, ageMin: l.age_min, animaux: !!l.animaux, etranger: !!l.etranger,
+      kmParJour: l.km_jour == null ? "illimite" : l.km_jour, note: null, locations: 0,
+      photos: [true, !!l.photo_interieur, !!l.photo_coffre], version: l.maj_le || "",
+    };
+  }
+  function photoPartagee(v, k) { return K.pret() ? K.photoVoiture(v.proprietaireId, v.id, k, v.version) : ""; }
+  /* La voiture demandée. Celle d'un membre est relue sur le serveur : elle a pu être mise en pause ou modifiée.
+     Sans réseau, la copie gardée sur l'appareil s'affiche. */
+  async function voitureParId(d, id) {
+    let v = trouverVoiture(d, id);
+    if (!v || v.partagee) { await rafraichirPartagees(true); v = trouverVoiture(d, id); }
+    return v;
+  }
+
   function origine(d) {
     const r = recherche();
     if (r.lieu === "moi") return { nom: "ta position", lat: r.position.lat, lon: r.position.lon };
@@ -136,6 +182,11 @@
     const d = new Date(debut).getTime(), f = new Date(fin).getTime();
     return etat.reservations.find((r) => r.voiture.id === voitureId && ACTIVES.includes(r.statut)
       && new Date(r.debut).getTime() < f && new Date(r.fin).getTime() > d);
+  }
+  /* creneaux : les dates prises d'une voiture d'un membre (serveur). */
+  function prisParAutre(creneaux, debut, fin) {
+    const d = new Date(debut).getTime(), f = new Date(fin).getTime();
+    return (creneaux || []).some((c) => new Date(c.debut).getTime() < f && new Date(c.fin).getTime() > d);
   }
   /* Une demande sans réponse à temps expire seule, sans frais. Renvoie true si quelque chose a changé. */
   function mettreAJourStatuts() {
@@ -195,11 +246,13 @@
 
   /* ---------- photos des voitures ---------- */
   const TAILLES = { vignette: "88px", carte: "(min-width:900px) 340px, (min-width:560px) 50vw, 100vw", hero: "(min-width:672px) 608px, 100vw" };
-  /* Une voiture du catalogue a sa photo dans img/voitures. Une voiture mise en location depuis
-     cet appareil a la sienne dans IndexedDB : elle est posée après l'affichage (poserPhotos). */
+  /* Une voiture du catalogue a sa photo dans img/voitures, une voiture en ligne d'un membre la sienne sur le serveur.
+     Une annonce pas encore publiée a la sienne dans IndexedDB : elle est posée après l'affichage (poserPhotos). */
   function visuel(v, classe, taille, alt) {
     const id = encodeURIComponent(v.id);
-    const source = v.aMoi
+    const source = v.partagee
+      ? `src="${esc(photoPartagee(v, 0))}"`
+      : v.aMoi
       ? `data-photo="voiture|${esc(v.id)}|0"`
       : `src="img/voitures/${id}-600.jpg" srcset="img/voitures/${id}-600.jpg 600w, img/voitures/${id}.jpg 1200w" sizes="${TAILLES[taille] || TAILLES.vignette}"`;
     return `<span class="${classe}"><img class="photo" ${source} alt="${esc(alt || "")}" width="600" height="400" decoding="async" data-forme="${esc(v.forme || "")}" data-couleur="${esc(v.couleur || "")}"></span>`;
@@ -298,6 +351,7 @@
     ferme: "Les inscriptions sont fermées pour l'instant.",
     age: "Il faut avoir 18 ans pour créer un compte.",
     session: "Ta session s'est fermée. Connecte-toi pour continuer.",
+    refuse: "Ce n'est plus possible : la location ou la conversation a changé entre-temps. Recharge la page.",
   };
   function phraseServeur(code) {
     if (code === "reseau") return navigator.onLine === false
@@ -336,7 +390,8 @@
      Ce que l'appareil gardait pour un autre membre (locations, messages, voitures, photos) est effacé. */
   async function adopter(p) {
     if (etat.dernierMembre && etat.dernierMembre !== p.id) {
-      Object.assign(etat, { reservations: [], conversations: [], brouillonsMessages: {}, voitures: [], paiement: null, apresInscription: null });
+      Object.assign(etat, { reservations: [], conversations: [], brouillonsMessages: {}, voitures: [], paiement: null, apresInscription: null,
+        conversationsServeur: [], messagesServeur: {}, reservationsProprio: [] });
       try { await S.supprimerPhotos(""); } catch (e) { /* aucune photo à effacer */ }
     }
     etat.dernierMembre = p.id;
@@ -345,6 +400,17 @@
     delete etat.connexion;
     motDePasse = "";
     sauver(); pastille();
+    /* Ce que le membre a déjà sur le serveur (voitures, locations, messages) arrive sans attendre. */
+    synchroniserDonnees(true).then((change) => { if (change) rendre(); });
+  }
+  /* Un écran qui montre des données partagées les met à jour en arrivant ; il se redessine si elles ont changé. */
+  /* Les locations et les réservations de mes voitures changent aussi chez l'autre membre : l'écran se relit tant qu'il est affiché.
+     Il n'est pas redessiné pendant qu'une confirmation est ouverte. */
+  function aJour() {
+    const ici = jeton;
+    const relire = (force) => synchroniserDonnees(force).then((change) => { if (change && ici === jeton && !document.querySelector("dialog[open]")) rendre(); });
+    relire();
+    ecouter(ici, 15000, () => relire(true));
   }
   /* La session est fermée : l'appareil n'affiche plus le compte. Renvoie true si quelque chose a changé. */
   function oublierCompte() {
@@ -386,6 +452,82 @@
     }
     return "";
   }
+
+  /* ---------- ce qui est partagé avec les autres membres (phase de test) ---------- */
+  /* Une réservation du serveur, sous la forme d'une réservation de l'appareil. */
+  function reservationDepuisServeur(l) {
+    const d = l.donnees || {}, s = l.suivi || {};
+    return { id: l.id, partagee: true, proprietaireId: l.proprietaire, voiture: d.voiture, debut: l.debut, fin: l.fin,
+      options: d.options || {}, prix: d.prix, paiement: d.paiement || "", statut: l.statut, creeLe: l.cree_le, repondreAvant: l.cree_le,
+      etats: s.etats || {}, final: s.final || undefined, annuleeLe: s.annuleeLe || undefined, rembourse: s.rembourse == null ? undefined : s.rembourse, saisie: {} };
+  }
+  /* Envoie au serveur où en est une location (départ, retour, annulation). Sans réseau, elle repartira à la prochaine synchronisation. */
+  async function envoyerSuivi(r) {
+    if (!r.partagee) return {};
+    r.aEnvoyer = true; sauver();
+    const suivi = { etats: { depart: r.etats.depart || null, retour: r.etats.retour || null }, final: r.final || null,
+      annuleeLe: r.annuleeLe || null, rembourse: r.rembourse == null ? null : r.rembourse };
+    const rep = await K.suivreReservation(r.id, r.statut, suivi);
+    /* Refusé : la location a changé ailleurs (annulée par le propriétaire). La synchronisation reprendra l'état du serveur. */
+    if (!rep.erreur || rep.erreur === "refuse") { delete r.aEnvoyer; sauver(); }
+    return rep;
+  }
+  /* Une voiture du membre publiée depuis un autre appareil devient une annonce de cet appareil. */
+  function annonceDepuisServeur(l, d) {
+    const ville = d && d.villes.find((x) => x.id === l.ville);
+    return { id: l.id, statut: l.statut, creeLe: l.maj_le, synchroLe: l.maj_le, permis: null, lu: {}, prixPropose: true,
+      plaque: l.plaque || "", modele: l.modele, annee: String(l.annee), km: String(l.km), type: l.type, boite: l.boite, energie: l.energie,
+      places: String(l.places), photos: {}, photosServeur: [true, !!l.photo_interieur, !!l.photo_coffre],
+      ville: l.ville, villeNom: ville ? ville.nom : "", quartier: l.quartier, instructions: l.instructions || "", cles: l.cles,
+      prix: String(l.prix_jour / 100), mode: l.mode, delai: l.mode === "demande" ? String(l.delai_h) : "",
+      kmJour: l.km_jour == null ? "illimite" : String(l.km_jour), ageMin: String(l.age_min), animaux: !!l.animaux, etranger: !!l.etranger };
+  }
+  /* Met l'appareil à jour avec le serveur : locations, réservations de mes voitures, mes voitures, conversations.
+     Ne rejette jamais. Renvoie true si quelque chose a changé. */
+  let synchroEnCours = null, synchroFaiteLe = 0;
+  /* Après une synchronisation, les écrans n'en redemandent pas avant 10 secondes, sauf avec force. */
+  function synchroniserDonnees(force) {
+    if (!etat.compte || !K.pret()) return Promise.resolve(false);
+    if (!force && !synchroEnCours && Date.now() - synchroFaiteLe < 10000) return Promise.resolve(false);
+    if (!synchroEnCours) synchroEnCours = (async () => {
+      synchroFaiteLe = Date.now();
+      const avant = JSON.stringify([etat.reservations, etat.reservationsProprio, etat.voitures, etat.conversationsServeur]);
+      const membre = etat.compte.id;
+      for (const r of etat.reservations.filter((x) => x.aEnvoyer)) await envoyerSuivi(r);
+      const [res, mes, conv] = await Promise.all([K.mesReservations(), K.mesVoitures(), K.conversations()]);
+      if (!etat.compte || etat.compte.id !== membre) return false;
+      if (!res.erreur) {
+        res.reservations.filter((l) => l.locataire === res.moi && l.donnees && l.donnees.prix && l.donnees.voiture).forEach((l) => {
+          const r = reservation(l.id);
+          if (!r) { etat.reservations.push(reservationDepuisServeur(l)); return; }
+          if (r.aEnvoyer || r.statut === l.statut) return;
+          const x = reservationDepuisServeur(l);
+          Object.assign(r, { statut: x.statut, final: x.final || r.final, annuleeLe: x.annuleeLe || r.annuleeLe, rembourse: x.rembourse == null ? r.rembourse : x.rembourse });
+          ["depart", "retour"].forEach((ph) => { if (!r.etats[ph] && x.etats[ph]) r.etats[ph] = x.etats[ph]; });
+        });
+        etat.reservationsProprio = res.reservations.filter((l) => l.proprietaire === res.moi && l.donnees && l.donnees.prix).map((l) => {
+          const v = l.donnees.voiture || {}, s = l.suivi || {};
+          return { id: l.id, voiture: l.voiture, modele: v.modele || "Voiture", locataire: l.prenomAutre || "", debut: l.debut, fin: l.fin, statut: l.statut,
+            gain: (v.prixJour || 0) * (l.donnees.prix.jours || 0), annuleeLe: s.annuleeLe || null };
+        });
+      }
+      if (!mes.erreur) {
+        let d = null;
+        try { d = await charger(); } catch (e) { d = null; }
+        mes.voitures.forEach((l) => {
+          const a = annonce(l.id);
+          if (!a) etat.voitures.push(annonceDepuisServeur(l, d));
+          else if (a.synchroLe && a.statut !== l.statut) a.statut = l.statut;
+        });
+      }
+      if (!conv.erreur) etat.conversationsServeur = conv.conversations;
+      const change = JSON.stringify([etat.reservations, etat.reservationsProprio, etat.voitures, etat.conversationsServeur]) !== avant;
+      if (change) sauver();
+      return change;
+    })().finally(() => { synchroEnCours = null; });
+    return synchroEnCours;
+  }
+
   /* Au démarrage : ce que l'appareil affiche doit correspondre à la session. Sans réseau, on ne change rien. */
   async function synchroniser() {
     if (!K.pret()) return;
@@ -396,7 +538,10 @@
     if (r.erreur) return;
     const p = r.profil, c = etat.compte;
     if (p.complet) {
-      if (c && c.id === p.id && ["prenom", "nom", "email", "naissance", "usage"].every((x) => c[x] === p[x])) return;
+      if (c && c.id === p.id && ["prenom", "nom", "email", "naissance", "usage"].every((x) => c[x] === p[x])) {
+        if (await synchroniserDonnees(true)) rendre();
+        return;
+      }
       await adopter(p);
     } else {
       const i = etat.inscription;
@@ -620,6 +765,10 @@
     origine(d);
     if (document.activeElement !== champ) champ.value = nomLieu();
     rafraichir();
+    /* Les voitures des membres arrivent du serveur : la liste se met à jour si elles ont changé. */
+    rafraichirPartagees(true).then((change) => { if (change && moi === jeton) rafraichir(); });
+    /* Tant que la recherche est affichée, une voiture mise en ligne entre-temps y apparaît. */
+    ecouter(moi, 30000, () => rafraichirPartagees().then((change) => { if (change && moi === jeton) rafraichir(); }));
   }
 
   const TRI = {
@@ -678,7 +827,8 @@
     try { d = await charger(); }
     catch (e) { if (moi === jeton) ecranErreur("La voiture ne s'affiche pas", TEXTE_ERREUR()); return; }
     if (moi !== jeton) return;
-    const v = trouverVoiture(d, id);
+    const v = await voitureParId(d, id);
+    if (moi !== jeton) return;
     if (!v) { vueIntrouvable("Cette voiture n'est plus proposée."); return; }
     const r = recherche();
     const ville = d.villes.find((x) => x.id === v.ville);
@@ -689,10 +839,12 @@
     afficher(`<section class="page fiche">
       ${retour("#/", "Retour aux voitures")}
       ${visuel(v, "hero", "hero", "Photo de la voiture : " + v.modele)}
-      ${v.aMoi ? `<ul class="galerie">${[1, 2].map((k) => `<li><img class="photo" data-photo="voiture|${esc(v.id)}|${k}" data-absente="retirer" alt="${k === 1 ? "Intérieur" : "Coffre"}" width="600" height="400"></li>`).join("")}</ul>` : ""}
+      ${v.partagee ? (v.photos[1] || v.photos[2] ? `<ul class="galerie">${[1, 2].filter((k) => v.photos[k]).map((k) => `<li><img class="photo" src="${esc(photoPartagee(v, k))}" data-absente="retirer" alt="${k === 1 ? "Intérieur" : "Coffre"}" width="600" height="400" loading="lazy"></li>`).join("")}</ul>` : "")
+        : v.aMoi ? `<ul class="galerie">${[1, 2].map((k) => `<li><img class="photo" data-photo="voiture|${esc(v.id)}|${k}" data-absente="retirer" alt="${k === 1 ? "Intérieur" : "Coffre"}" width="600" height="400"></li>`).join("")}</ul>` : ""}
       <h1 class="t-1" id="titre" tabindex="-1">${esc(v.modele)} <span class="an">${v.annee}</span></h1>
       <p class="muted">${esc(v.quartier)}, ${esc(ville ? ville.nom : "")}${v.aMoi ? "" : " · à " + fmtDistance(distance(origine(d), v))}</p>
       <div class="rang">${badgeMode(v, true)}${noteVoiture(v)}</div>
+      ${TEST && v.mode !== "immediate" ? `<p class="muted small">Phase de test : les demandes sont acceptées d'office, la réservation se fait donc tout de suite.</p>` : ""}
       <div class="rang"><span class="k-chip">${v.places} places</span><span class="k-chip">Boîte ${esc(v.boite)}</span><span class="k-chip">${esc(v.energie)}</span></div>
 
       <div class="k-card k-total">
@@ -736,6 +888,8 @@
     <div class="barre" id="barre"></div>`, true);
 
     const bloc = $("#bloc-prix"), barre = $("#barre");
+    /* Les dates déjà réservées par d'autres membres : la voiture n'est pas proposée sur ces dates. */
+    let pris = [];
     function prixEtBarre() {
       const pb = P.erreurDates(r.debut, r.fin);
       if (pb) {
@@ -745,19 +899,26 @@
       }
       const prix = P.calculer(v, r.debut, r.fin);
       const deja = chevauche(v.id, r.debut, r.fin);
+      const prise = !deja && prisParAutre(pris, r.debut, r.fin);
       bloc.innerHTML = lignesPrix(prix) + `<p class="note">Caution de ${chf(prix.caution)} bloquée au départ sans être débitée, puis libérée le ${esc(jour(prix.liberationCaution))}.</p>`;
       if (v.aMoi) {
         barre.innerHTML = `<div class="dedans"><p><b class="total">${chf(prix.total)}</b><span class="muted small">au total pour un locataire · c'est ta voiture</span></p>
           <a class="k-btn" href="#/ajouter/voitures">Gérer ma voiture</a></div>`;
         return;
       }
-      barre.innerHTML = `<div class="dedans"><p><b class="total">${chf(prix.total)}</b><span class="muted small">au total · ${v.mode === "immediate" ? "rien n'est débité avant la confirmation" : "rien n'est débité avant l'accord du propriétaire"}</span></p>
+      barre.innerHTML = `<div class="dedans"><p><b class="total">${chf(prix.total)}</b><span class="muted small">au total · ${v.mode === "immediate" || TEST ? "rien n'est débité avant la confirmation" : "rien n'est débité avant l'accord du propriétaire"}</span></p>
         ${deja ? `<a class="k-btn" href="#/location/${esc(deja.id)}">Voir ma location</a>`
-          : `<a class="k-btn" href="#/reserver/${esc(v.id)}">${v.mode === "immediate" ? "Réserver cette voiture" : "Demander cette voiture"}</a>`}</div>`;
+          : prise ? `<span class="muted small">Déjà réservée à ces dates. Choisis d'autres dates.</span>`
+          : `<a class="k-btn" href="#/reserver/${esc(v.id)}">${v.mode === "immediate" || TEST ? "Réserver cette voiture" : "Demander cette voiture"}</a>`}</div>`;
+      if (prise) bloc.insertAdjacentHTML("beforeend", `<p class="k-notice warn">${ic("cal")}<span>Cette voiture est déjà réservée sur une partie de ces dates. Choisis d'autres dates.</span></p>`);
     }
     $("#debut").addEventListener("change", (e) => { r.debut = e.target.value; sauver(); prixEtBarre(); });
     $("#fin").addEventListener("change", (e) => { r.fin = e.target.value; sauver(); prixEtBarre(); });
     prixEtBarre();
+    if (v.partagee && !v.aMoi) {
+      const c = await K.creneauxPris(v.id);
+      if (moi === jeton && !c.erreur) { pris = c.creneaux; prixEtBarre(); }
+    }
   }
 
   /* ================= RÉSERVER ================= */
@@ -783,7 +944,8 @@
     try { d = await charger(); }
     catch (e) { if (moi === jeton) ecranErreur("La réservation ne s'affiche pas", TEXTE_ERREUR()); return; }
     if (moi !== jeton) return;
-    const v = trouverVoiture(d, id);
+    const v = await voitureParId(d, id);
+    if (moi !== jeton) return;
     if (!v) { vueIntrouvable("Cette voiture n'est plus proposée."); return; }
     const r = recherche();
     if (v.aMoi || P.erreurDates(r.debut, r.fin) || chevauche(v.id, r.debut, r.fin)) { location.replace("#/voiture/" + encodeURIComponent(v.id)); return; }
@@ -867,7 +1029,8 @@
 
     /* récapitulatif */
     const p = prix();
-    const immediat = v.mode === "immediate";
+    /* Phase de test : une demande est acceptée d'office, la réservation se fait donc tout de suite. */
+    const immediat = v.mode === "immediate" || TEST;
     const ville = d.villes.find((x) => x.id === v.ville);
     afficher(`<section class="page etroit">${tete}
       <h1 class="t-1" id="titre" tabindex="-1">Vérifie avant de ${immediat ? "payer" : "demander"}</h1>
@@ -881,18 +1044,21 @@
         <li>${ic("card")}<span>Paiement par <b>${esc(PAIEMENTS[etat.paiement] || "")}</b>. <a href="#/profil">Changer</a></span></li>
       </ul>
       <div id="err"></div>
+      ${TEST && v.mode !== "immediate" ? `<p class="k-notice">${ic("info")}<span>Phase de test : cette voiture est d'habitude « sur demande », mais la demande est acceptée d'office.</span></p>` : ""}
       <button class="k-btn block" id="confirmer">${immediat ? "Payer " + chf(p.total) : "Envoyer la demande"}</button>
       <p class="muted small centre">${immediat ? "Le paiement n'est pas encore actif : rien n'est débité." : "Rien n'est débité avant l'accord du propriétaire."}</p>
     </section>`, true);
 
-    $("#confirmer").addEventListener("click", () => {
+    $("#confirmer").addEventListener("click", async () => {
+      const bouton = $("#confirmer");
+      if (bouton.getAttribute("aria-busy") === "true") return;
       const pb = P.erreurDates(r.debut, r.fin);
       if (pb) { $("#err").innerHTML = erreur(pb + " Reviens à la voiture pour changer les dates."); return; }
       if (chevauche(v.id, r.debut, r.fin)) { $("#err").innerHTML = erreur("Tu as déjà réservé cette voiture à ces dates."); return; }
       const maintenant = Date.now();
       const debut = new Date(r.debut);
       const res = {
-        id: "r" + maintenant.toString(36),
+        id: "r" + maintenant.toString(36) + Math.random().toString(36).slice(2, 6),
         voiture: Object.assign({}, v, { villeNom: ville ? ville.nom : "" }),
         debut: debut.toISOString(), fin: new Date(r.fin).toISOString(),
         options: { protection: b.protection, conducteur: b.conducteur },
@@ -902,6 +1068,21 @@
         repondreAvant: new Date(Math.min(maintenant + v.delaiReponseH * HEURE, debut.getTime())).toISOString(),
         etats: {}, saisie: {},
       };
+      /* Une voiture d'un membre : la réservation passe par le serveur, qui refuse les dates déjà prises. */
+      if (v.partagee) {
+        occuper(bouton, true);
+        const rep = await K.reserver(res.id, v.id, res.debut, res.fin, { voiture: res.voiture, options: res.options, prix: res.prix, paiement: res.paiement });
+        if (moi !== jeton) return;
+        occuper(bouton, false);
+        if (rep.erreur) {
+          $("#err").innerHTML = erreur(rep.erreur === "deja-reservee" ? "Cette voiture vient d'être réservée à ces dates par quelqu'un d'autre. Reviens à la voiture pour choisir d'autres dates."
+            : rep.erreur === "voiture-introuvable" ? "Cette voiture n'est plus en ligne. Trouve une autre voiture."
+            : rep.erreur === "dates" ? "Ces dates ne sont plus valables. Reviens à la voiture pour les changer."
+            : phraseServeur(rep.erreur));
+          return;
+        }
+        Object.assign(res, { partagee: true, proprietaireId: v.proprietaireId, statut: rep.reservation.statut });
+      }
       etat.reservations.push(res);
       etat.brouillon = null;
       if (!S.ecrire()) {
@@ -909,7 +1090,7 @@
         $("#err").innerHTML = erreur("La réservation n'a pas pu être enregistrée sur cet appareil. Libère de l'espace, puis réessaie.");
         return;
       }
-      toast(immediat ? "Réservation confirmée" : "Demande envoyée");
+      toast(v.mode !== "immediate" && TEST ? "Demande acceptée d'office : réservation confirmée" : immediat ? "Réservation confirmée" : "Demande envoyée");
       location.replace("#/location/" + res.id);
     });
   }
@@ -1331,6 +1512,7 @@
       return;
     }
     mettreAJourStatuts();
+    aJour();
     const tri = (a, b) => new Date(a.debut) - new Date(b.debut);
     const groupes = ONGLETS_LOCATIONS.map(([id, nom, garde]) => ({ id, nom, liste: etat.reservations.filter(garde).sort(tri) }));
     groupes[2].liste.reverse();
@@ -1377,6 +1559,8 @@
     mettreAJourStatuts();
     const r = reservation(id);
     if (!r) { vueIntrouvable("Cette location n'existe pas sur cet appareil."); return; }
+    /* Une location avec un membre peut être annulée de l'autre côté. */
+    if (r.partagee) aJour();
     const v = r.voiture, p = r.prix;
     const gps = "https://www.openstreetmap.org/?mlat=" + v.lat + "&mlon=" + v.lon + "#map=17/" + v.lat + "/" + v.lon;
     const carburant = v.energie === "Électrique" ? "Batterie" : "Carburant";
@@ -1453,7 +1637,7 @@
       });
       if (!oui || moi !== jeton) return;
       r.statut = "annulee"; r.annuleeLe = new Date().toISOString(); r.rembourse = rendu;
-      sauver(); toast(demande ? "Demande annulée" : "Location annulée"); rendre();
+      sauver(); envoyerSuivi(r); toast(demande ? "Demande annulée" : "Location annulée"); rendre();
     }));
 
     /* Photos d'état des lieux, avec leur date et leur heure. */
@@ -1589,6 +1773,7 @@
       }
       delete r.saisie[phase];
       sauver();
+      envoyerSuivi(r);
       toast(depart ? "État des lieux enregistré : bonne route" : "Voiture rendue");
       location.replace("#/location/" + r.id);
     });
@@ -1744,8 +1929,8 @@
     const d = new Date(iso);
     return d.toDateString() === new Date().toDateString() ? heure(d) : fmtJour.format(d);
   }
-  function fil(messages) {
-    if (!messages.length) return `<p class="muted">Aucun message pour l'instant. Écris ta question au propriétaire.</p>`;
+  function fil(messages, vide) {
+    if (!messages.length) return `<p class="muted">${esc(vide || "Aucun message pour l'instant. Écris ta question au propriétaire.")}</p>`;
     return `<ol class="fil">${messages.map((m) => `<li${m.de === "moi" ? "" : ` class="eux"`}><p>${esc(m.texte)}</p><small>${m.exemple ? "Réponse d'exemple · " : ""}${esc(quand(m.date))}</small></li>`).join("")}</ol>`;
   }
   /* Non lue : le dernier message vient de l'autre personne et la conversation n'a pas été ouverte depuis. */
@@ -1754,6 +1939,30 @@
     return m.de !== "moi" && !(c.luLe && new Date(c.luLe) >= new Date(m.date));
   }
   const FILTRES_MESSAGES = [["tous", "Tous"], ["nonlus", "Non lus"], ["archives", "Archivés"]];
+
+
+  /* ---------- conversations entre membres (serveur) ---------- */
+  /* Une conversation du serveur, sous la forme d'une conversation de l'appareil (pour la liste). */
+  function convDepuisServeur(c) {
+    const moiLoc = !!(etat.compte && c.locataire === etat.compte.id);
+    const l = (etat.partagees || []).find((x) => x.id === c.voiture);
+    return { cle: "c-" + c.id, serveur: c, role: moiLoc ? "locataire" : "proprietaire", autre: c.prenomAutre || "",
+      voiture: { id: c.voiture || "", modele: c.voiture_modele, partagee: !!c.voiture, proprietaireId: c.proprietaire, version: l ? l.maj_le : "",
+        forme: l && l.type === "utilitaire" ? "fourgon" : "voiture" },
+      archivee: moiLoc ? c.archivee_locataire : c.archivee_proprietaire, luLe: moiLoc ? c.lu_locataire : c.lu_proprietaire,
+      messages: c.dernier_texte ? [{ de: c.dernier_auteur === (etat.compte && etat.compte.id) ? "moi" : "eux", texte: c.dernier_texte, date: c.dernier_le }] : [] };
+  }
+  /* Tant que l'écran est affiché, les conversations sont relues toutes les quelques secondes. */
+  function ecouter(ici, delai, action) {
+    const minuterie = setInterval(() => { if (ici !== jeton) { clearInterval(minuterie); return; } action(); }, delai);
+  }
+  async function relireConversations() {
+    const r = await K.conversations();
+    if (r.erreur || !etat.compte) return false;
+    if (JSON.stringify(r.conversations) === JSON.stringify(etat.conversationsServeur)) return false;
+    etat.conversationsServeur = r.conversations; sauver();
+    return true;
+  }
 
   /* Personne ne répond encore derrière la maquette. Pour qu'on voie une conversation vivre (message reçu,
      non lu), une réponse d'exemple arrive peu après un envoi. Elle est toujours signalée comme exemple.
@@ -1798,10 +2007,12 @@
       vueCompteRequis("Messages", "Crée ton compte pour voir tes messages", "Tu y retrouves tes échanges avec les propriétaires.", ["messages"]);
       return;
     }
+    const ici = jeton;
     const active = (c) => { const r = c.reservationId && reservation(c.reservationId); return r && ACTIVES.includes(r.statut) ? 1 : 0; };
-    /* « Tous » ne montre pas les conversations archivées : elles ont leur propre filtre. */
+    /* « Tous » ne montre pas les conversations archivées : elles ont leur propre filtre.
+       Les conversations avec les voitures d'exemple vivent sur l'appareil, celles entre membres sur le serveur. */
     const ranger = () => {
-      const toutes = etat.conversations.filter((c) => c.messages.length)
+      const toutes = etat.conversations.filter((c) => c.messages.length).concat((etat.conversationsServeur || []).map(convDepuisServeur).filter((c) => c.messages.length))
         .sort((a, b) => active(b) - active(a) || new Date(dernier(b).date) - new Date(dernier(a).date));
       return {
         tous: toutes.filter((c) => !c.archivee),
@@ -1817,8 +2028,10 @@
       const r = c.reservationId && reservation(c.reservationId);
       const m = dernier(c);
       const neuf = nonLue(c);
+      const sous = c.serveur ? (c.role === "proprietaire" ? "Locataire : " : "Propriétaire : ") + esc(c.autre || "un membre")
+        : r ? esc(quand(r.debut)) + " → " + esc(quand(r.fin)) : "Question avant de réserver";
       return `<li><a class="k-car${neuf ? " nonlu" : ""}" href="#/messages/${esc(c.cle)}">${visuel(c.voiture, "pic")}
-        <span class="mid"><b class="nom">${esc(c.voiture.modele)}</b><span class="ou">${r ? esc(quand(r.debut)) + " → " + esc(quand(r.fin)) : "Question avant de réserver"}</span>
+        <span class="mid"><b class="nom">${esc(c.voiture.modele)}</b><span class="ou">${sous}</span>
           <span class="extrait">${neuf ? `<span class="sr">Non lu : </span>` : ""}${m.de === "moi" ? "Toi : " : ""}${esc(m.texte)}</span></span>
         <span class="price"><small>${esc(quandCourt(m.date))}</small>${neuf ? `<i class="point" aria-hidden="true"></i>` : ""}</span></a></li>`;
     };
@@ -1870,6 +2083,10 @@
       FILTRES_MESSAGES.forEach(([id, nom]) => { $(`[data-filtre="${id}"]`).innerHTML = libelle(id, nom); });
       montrer();
     };
+    /* Les messages des autres membres arrivent du serveur. */
+    const relire = () => relireConversations().then((change) => { if (change && ici === jeton && surExemple) surExemple(); });
+    relire();
+    ecouter(ici, 8000, relire);
   }
 
   async function vueConversation(moi, cle) {
@@ -1877,8 +2094,19 @@
       vueCompteRequis("Messages", "Crée ton compte pour écrire au propriétaire", "Ta conversation se retrouve ensuite dans l'onglet Messages.", ["messages", cle]);
       return;
     }
+    if (cle.indexOf("c-") === 0) { await vueConversationServeur(moi, cle.slice(2), null); return; }
     const c = conversation(cle);
     const r = cle.indexOf("l-") === 0 ? reservation(cle.slice(2)) : null;
+    /* La location d'une voiture d'un membre : sa conversation est sur le serveur. */
+    if (r && r.partagee) {
+      ecranChargement("Ouverture de la conversation…");
+      const rep = await K.ouvrirConversation(r.id);
+      if (moi !== jeton) return;
+      if (rep.erreur) { ecranErreur("La conversation ne s'ouvre pas", phraseServeur(rep.erreur)); return; }
+      await relireConversations();
+      if (moi === jeton) location.replace("#/messages/c-" + rep.conversation);
+      return;
+    }
     let voiture = r ? r.voiture : c ? c.voiture : null;
     if (!voiture && cle.indexOf("v-") === 0) {
       if (!donnees) ecranChargement("Ouverture de la conversation…");
@@ -1886,8 +2114,16 @@
       try { d = await charger(); }
       catch (e) { if (moi === jeton) ecranErreur("La conversation ne s'affiche pas", TEXTE_ERREUR()); return; }
       if (moi !== jeton) return;
-      const v = trouverVoiture(d, cle.slice(2));
-      if (v && !v.aMoi) {
+      const v = await voitureParId(d, cle.slice(2));
+      if (moi !== jeton) return;
+      if (v && v.partagee && !v.aMoi) {
+        /* Une voiture d'un membre : la conversation existe peut-être déjà sur le serveur. */
+        const deja = (etat.conversationsServeur || []).find((x) => x.voiture === v.id && etat.compte && x.locataire === etat.compte.id);
+        if (deja) { location.replace("#/messages/c-" + deja.id); return; }
+        await vueConversationServeur(moi, null, v);
+        return;
+      }
+      if (v && !v.aMoi && !v.partagee) {
         const ville = d.villes.find((x) => x.id === v.ville);
         voiture = Object.assign({}, v, { villeNom: ville ? ville.nom : "" });
       }
@@ -1912,7 +2148,7 @@
         <button class="k-btn block">Envoyer le message</button>
       </form>
       <div id="rangement"></div>
-      <p class="k-notice">${ic("info")}<span>La messagerie n'est pas encore reliée aux propriétaires : tes messages restent sur cet appareil et personne ne les reçoit. Pour montrer une conversation, la maquette écrit elle-même une réponse d'exemple quelques secondes après ton message.</span></p>
+      <p class="k-notice">${ic("info")}<span>Cette voiture est un exemple : personne ne reçoit tes messages. Pour montrer une conversation, la maquette écrit elle-même une réponse d'exemple quelques secondes après ton message. Avec les voitures mises en ligne par les membres, tes messages arrivent vraiment au propriétaire.</span></p>
     </section>`, true);
 
     const champ = $("#msg");
@@ -1986,6 +2222,153 @@
     });
   }
 
+  /* Une conversation entre deux membres, sur le serveur. id : la conversation ; nouvelle : la voiture à qui écrire
+     pour la première fois (la conversation n'existe qu'au premier message). */
+  async function vueConversationServeur(moi, id, nouvelle) {
+    let c = id ? (etat.conversationsServeur || []).find((x) => x.id === id) : null;
+    if (id && !c) {
+      ecranChargement("Ouverture de la conversation…");
+      await relireConversations();
+      if (moi !== jeton) return;
+      c = (etat.conversationsServeur || []).find((x) => x.id === id);
+      if (!c && navigator.onLine === false) { ecranErreur("La conversation ne s'affiche pas", "Tu es hors ligne. Réessaie quand le réseau sera là."); return; }
+      if (!c) { vueIntrouvable("Cette conversation n'existe pas, ou tu n'y participes pas."); return; }
+    }
+    const cle = id ? "c-" + id : "v-" + nouvelle.id;
+    const conv = c ? convDepuisServeur(c) : null;
+    const voiture = conv ? conv.voiture : nouvelle;
+    const autre = (conv ? conv.autre : nouvelle.prenom) || "";
+    const role = conv ? conv.role : "locataire";
+    const ici = jeton;
+    const liste = () => ((id && etat.messagesServeur[id]) || []).map((m) => ({ de: m.auteur === etat.compte.id ? "moi" : "eux", texte: m.texte, date: m.cree_le }));
+    const vide = role === "proprietaire" ? "Aucun message pour l'instant. Écris au locataire." : "Aucun message pour l'instant. Écris ta question au propriétaire.";
+    /* Pour le locataire, la location en cours ou à venir de cette voiture. */
+    const loc = role === "locataire" && voiture.id ? etat.reservations.filter((r) => r.voiture && r.voiture.id === voiture.id && ACTIVES.includes(r.statut))
+      .sort((a, b) => new Date(a.debut) - new Date(b.debut))[0] : null;
+    const lien = loc
+      ? `<a class="bandeau" href="#/location/${esc(loc.id)}">${badgeStatut(loc.statut)}<span>${esc(quand(loc.debut))} → ${esc(quand(loc.fin))}</span>${ic("next")}</a>`
+      : role === "proprietaire" ? `<a class="bandeau" href="#/ajouter/voitures"><span class="k-badge plain">Ta voiture</span><span>Voir mes voitures</span>${ic("next")}</a>`
+      : voiture.id ? `<a class="bandeau" href="#/voiture/${esc(voiture.id)}"><span class="k-badge plain">Avant de réserver</span><span>Voir la voiture</span>${ic("next")}</a>` : "";
+
+    afficher(`<section class="page etroit">
+      ${retour("#/messages", "Tous les messages")}
+      <div class="tete-loc">${visuel(voiture, "pic")}<div><h1 class="t-1" id="titre" tabindex="-1">${esc(voiture.modele)}</h1>
+        <p class="muted small">${role === "proprietaire" ? "Locataire" : "Propriétaire"} : ${esc(autre || "un membre de Karly")}</p></div></div>
+      ${lien}
+      <div id="etat-fil"></div>
+      <div id="fil" aria-live="polite">${id && !etat.messagesServeur[id] ? `<p class="muted centre" role="status">Chargement des messages…</p>` : fil(liste(), vide)}</div>
+      <form id="f-msg" novalidate>
+        <label class="k-field" id="c-msg"><span>Ton message</span><textarea id="msg" maxlength="1000" aria-describedby="e-msg">${esc(etat.brouillonsMessages[cle] || "")}</textarea><span id="e-msg"></span></label>
+        <div id="avert"></div>
+        <button class="k-btn block" id="envoyer">Envoyer le message</button>
+      </form>
+      <div id="rangement"></div>
+    </section>`, true);
+
+    const champ = $("#msg");
+    const avertir = () => {
+      $("#avert").innerHTML = HORS_KARLY.test(champ.value)
+        ? `<p class="k-notice warn" role="status">${ic("alert")}<span>Un paiement en dehors de Karly n'est pas protégé : ni assurance, ni remboursement. Sur Karly, rien n'est débité avant la confirmation.</span></p>` : "";
+    };
+    const montrer = (pb) => { $("#e-msg").innerHTML = pb ? erreur(pb) : ""; $("#c-msg").classList.toggle("err", !!pb); champ.setAttribute("aria-invalid", !!pb); };
+    champ.addEventListener("input", () => { etat.brouillonsMessages[cle] = champ.value; sauver(); avertir(); montrer(""); });
+    avertir();
+
+    /* Les messages : ceux gardés sur l'appareil s'affichent tout de suite, puis ceux du serveur. */
+    async function relire() {
+      if (!id) return;
+      const r = await K.messagesDe(id);
+      if (ici !== jeton) return;
+      if (r.erreur) {
+        const garde = !!etat.messagesServeur[id], horsLigne = r.erreur === "reseau" && navigator.onLine === false;
+        $("#etat-fil").innerHTML = `<p class="k-notice warn" role="status">${ic("alert")}<span>${esc(
+          horsLigne ? (garde ? "Tu es hors ligne : voici les derniers messages gardés sur cet appareil." : "Tu es hors ligne : les messages s'afficheront quand le réseau sera là.")
+          : garde ? "Les nouveaux messages ne se chargent pas. Ils s'afficheront dès que le serveur répondra."
+          : "Les messages ne se chargent pas. Ils s'afficheront dès que le serveur répondra.")}</span></p>`;
+        if (!etat.messagesServeur[id]) $("#fil").innerHTML = "";
+        return;
+      }
+      $("#etat-fil").innerHTML = "";
+      const avant = etat.messagesServeur[id] ? JSON.stringify(etat.messagesServeur[id]) : null;
+      etat.messagesServeur[id] = r.messages.slice(-200);
+      const change = JSON.stringify(etat.messagesServeur[id]) !== avant;
+      if (change) { sauver(); $("#fil").innerHTML = fil(liste(), vide); }
+      /* La conversation ouverte compte comme lue. */
+      const row = (etat.conversationsServeur || []).find((x) => x.id === id);
+      const lu = row && (role === "locataire" ? row.lu_locataire : row.lu_proprietaire);
+      if (row && row.dernier_auteur !== etat.compte.id && !(lu && new Date(lu) >= new Date(row.dernier_le))) {
+        const maintenant = new Date().toISOString();
+        if (role === "locataire") row.lu_locataire = maintenant; else row.lu_proprietaire = maintenant;
+        sauver();
+        K.marquerLue(id);
+      }
+    }
+    if (id) { relire(); ecouter(ici, 4000, () => relireConversations().then(relire)); }
+
+    /* Archiver range la conversation hors de la liste principale, sans rien effacer. */
+    const rangement = (pb) => {
+      const row = id && (etat.conversationsServeur || []).find((x) => x.id === id);
+      const archivee = row && (role === "locataire" ? row.archivee_locataire : row.archivee_proprietaire);
+      $("#rangement").innerHTML = row ? `<button type="button" class="k-btn quiet" id="archiver">${ic("archive")}${archivee ? "Désarchiver la conversation" : "Archiver la conversation"}</button>${pb ? erreur(pb) : ""}` : "";
+    };
+    rangement();
+    $("#rangement").addEventListener("click", async (e) => {
+      const b = e.target.closest("#archiver");
+      if (!b) return;
+      const row = (etat.conversationsServeur || []).find((x) => x.id === id);
+      if (!row) return;
+      const champArchive = role === "locataire" ? "archivee_locataire" : "archivee_proprietaire";
+      const nouveau = !row[champArchive];
+      occuper(b, true);
+      const rep = await K.archiverConversation(id, nouveau);
+      if (ici !== jeton) return;
+      if (rep.erreur) { rangement(phraseServeur(rep.erreur)); $("#archiver").focus(); return; }
+      row[champArchive] = nouveau; sauver();
+      if (nouveau) { toast("Conversation archivée"); location.hash = "#/messages"; return; }
+      toast("Conversation désarchivée");
+      rangement();
+      $("#archiver").focus();
+    });
+
+    $("#f-msg").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const bouton = $("#envoyer");
+      if (bouton.getAttribute("aria-busy") === "true") return;
+      const texte = champ.value.trim();
+      if (!texte) { montrer("Écris ton message avant de l'envoyer."); champ.focus(); return; }
+      occuper(bouton, true);
+      const rep = await K.envoyerMessage(texte, id, id ? null : voiture.id);
+      if (ici !== jeton) return;
+      occuper(bouton, false);
+      if (rep.erreur) {
+        /* Le texte reste dans le champ : rien n'est perdu. */
+        montrer(rep.erreur === "voiture-introuvable" ? "Cette voiture n'est plus en ligne : son propriétaire ne peut plus être contacté d'ici."
+          : rep.erreur === "trop" ? "Tu as envoyé beaucoup de messages en peu de temps. Attends une minute, puis réessaie."
+          : phraseServeur(rep.erreur));
+        return;
+      }
+      delete etat.brouillonsMessages[cle];
+      const m = rep.message;
+      if (!id) {
+        etat.messagesServeur[m.conversation] = [{ id: m.id, auteur: m.auteur, texte: m.texte, cree_le: m.cree_le }];
+        sauver();
+        await relireConversations();
+        if (ici === jeton) location.replace("#/messages/c-" + m.conversation);
+        return;
+      }
+      etat.messagesServeur[id] = (etat.messagesServeur[id] || []).concat({ id: m.id, auteur: m.auteur, texte: m.texte, cree_le: m.cree_le });
+      const row = (etat.conversationsServeur || []).find((x) => x.id === id);
+      if (row) Object.assign(row, { dernier_texte: m.texte.slice(0, 140), dernier_auteur: m.auteur, dernier_le: m.cree_le });
+      sauver();
+      montrer("");
+      champ.value = "";
+      avertir();
+      $("#fil").innerHTML = fil(liste(), vide);
+      rangement();
+      champ.focus();
+    });
+  }
+
   /* ================= AJOUTER : louer sa voiture ================= */
   const ETAPES_ANNONCE = [["permis", "Permis"], ["voiture", "Voiture"], ["photos", "Photos"], ["lieu", "Lieu"], ["prix", "Prix"], ["apercu", "Aperçu"]];
   const PHOTOS_ANNONCE = ["Extérieur", "Intérieur", "Coffre"];
@@ -1993,7 +2376,7 @@
   /* Les champs de l'étape « Ta voiture » que la lecture du permis peut remplir. */
   const LUS_SUR_PERMIS = ["plaque", "modele", "annee", "places", "energie", "type"];
   const ENERGIES = ["Essence", "Diesel", "Hybride", "Électrique"];
-  const STATUTS_ANNONCE = { brouillon: ["warn", "À compléter"], en_ligne: ["ok", "En ligne"], en_pause: ["plain", "En pause"] };
+  const STATUTS_ANNONCE = { brouillon: ["warn", "À compléter"], a_publier: ["warn", "À publier"], en_ligne: ["ok", "En ligne"], en_pause: ["plain", "En pause"] };
   /* Exemples, comme les barèmes de prix.js : les montants réels ne sont pas encore décidés. */
   const PRIX_JOUR_MIN = 2000, PRIX_JOUR_MAX = 50000;
   const CAUTIONS = { citadine: 30000, compacte: 30000, familiale: 40000, utilitaire: 50000 };
@@ -2031,13 +2414,15 @@
     const e = {};
     if (etape === "permis") {
       const p = a.permis;
+      /* Phase de test : la photo du permis est facultative, et un permis à un autre nom ne bloque pas. */
+      if (TEST) return e;
       if (!p || !p.date) e.permis = "Ajoute la photo du recto de ton permis de circulation.";
       else if (!p.lu) e.permis = "Ton permis n'a pas encore été lu. Lance la lecture pour continuer.";
       else if (!p.titulaire) e.permis = "Ce permis n'est pas à ton nom. Seul le détenteur inscrit sur le permis peut mettre la voiture en location.";
       else if (etat.compte && p.nom !== nomCompte()) e.permis = "Le nom de ton compte a changé depuis la lecture du permis. Reprends la photo pour le vérifier.";
     } else if (etape === "voiture") {
       const max = new Date().getFullYear() + 1;
-      if (!plaqueNette(a.plaque)) e.plaque = "Écris la plaque comme sur le permis, par exemple « VD 123456 ».";
+      if (!plaqueNette(a.plaque) && !(TEST && !String(a.plaque || "").trim())) e.plaque = "Écris la plaque comme sur le permis, par exemple « VD 123456 ».";
       if (!a.modele || a.modele.trim().length < 2) e.modele = "Écris la marque et le modèle, par exemple « Fiat 500 ».";
       if (Number.isNaN(entier(a.annee, 1990, max))) e.annee = "Écris l'année de la voiture, entre 1990 et " + max + ".";
       if (Number.isNaN(entier(a.km, 0, 999999))) e.km = "Écris le kilométrage affiché au compteur, en chiffres.";
@@ -2046,7 +2431,7 @@
       if (!ENERGIES.includes(a.energie)) e.energie = "Choisis l'énergie.";
       if (Number.isNaN(entier(a.places, 2, 9))) e.places = "Choisis le nombre de places.";
     } else if (etape === "photos") {
-      if (!a.photos || !a.photos[0]) e.photos = "Ajoute au moins la photo de l'extérieur.";
+      if (!(a.photos && a.photos[0]) && !(a.photosServeur && a.photosServeur[0])) e.photos = "Ajoute au moins la photo de l'extérieur.";
     } else if (etape === "lieu") {
       if (!a.ville) e.ville = "Choisis la ville où la voiture est garée.";
       if (!a.quartier || a.quartier.trim().length < 2) e.quartier = "Écris le quartier ou la commune, par exemple « Flon ».";
@@ -2077,8 +2462,9 @@
       kmParJour: a.kmJour === "illimite" ? "illimite" : entier(a.kmJour, 1, 9999), note: null, locations: 0,
     };
   }
+  /* Les voitures d'exemple, puis celles que les membres ont mises en ligne. */
   function toutesVoitures(d) {
-    return d.voitures.concat(etat.voitures.filter((a) => a.statut === "en_ligne" && !etapeManquante(a)).map((a) => annonceVersVoiture(a, d)));
+    return d.voitures.concat((etat.partagees || []).map((l) => ligneVersVoiture(l, d)));
   }
   function trouverVoiture(d, id) { return toutesVoitures(d).find((x) => x.id === id); }
 
@@ -2130,28 +2516,52 @@
     });
   }
 
+  /* La photo d'une annonce : celle de l'appareil, sinon celle déjà publiée sur le serveur. */
+  function visuelAnnonce(a) {
+    const forme = a.type === "utilitaire" ? "fourgon" : "voiture";
+    return a.synchroLe && etat.compte && K.pret()
+      ? visuel({ id: a.id, partagee: true, proprietaireId: etat.compte.id, version: a.synchroLe, forme }, "pic")
+      : visuel({ id: a.id, aMoi: true, forme }, "pic");
+  }
   function carteAnnonce(a) {
     const manque = etapeManquante(a);
-    const [classe, texte] = STATUTS_ANNONCE[manque ? "brouillon" : a.statut] || STATUTS_ANNONCE.brouillon;
+    /* Une annonce terminée mais pas encore envoyée sur Karly (publiée avant la phase de test, ou sans réseau) est « À publier ». */
+    const aPublier = !manque && a.statut !== "brouillon" && !a.synchroLe;
+    const [classe, texte] = STATUTS_ANNONCE[manque ? "brouillon" : aPublier ? "a_publier" : a.statut] || STATUTS_ANNONCE.brouillon;
     const prix = centimes(a.prix);
     const base = "#/ajouter/voiture/" + esc(a.id) + "/";
     const lieu = [a.quartier, a.villeNom].filter((x) => x && x.trim()).map(esc).join(", ");
-    const action = manque || a.statut === "brouillon"
-      ? `<a class="k-btn quiet" href="${base}${manque || "apercu"}">Reprendre la mise en ligne</a>`
+    const action = manque || a.statut === "brouillon" || aPublier
+      ? `<a class="k-btn quiet" href="${base}${manque || "apercu"}">${aPublier ? "Publier ma voiture" : "Reprendre la mise en ligne"}</a>`
       : `<a class="k-btn quiet" href="#/voiture/${esc(a.id)}"${a.statut === "en_ligne" ? "" : " hidden"}>Voir l'annonce</a>
          <a class="k-btn quiet" href="${base}voiture">Modifier</a>
          <button class="k-btn quiet" data-faire="${a.statut === "en_ligne" ? "pause" : "reprise"}" data-id="${esc(a.id)}">${a.statut === "en_ligne" ? "Mettre en pause" : "Remettre en ligne"}</button>`;
     return `<li class="k-card annonce">
-      <div class="k-car nu">${visuel({ id: a.id, aMoi: true, forme: a.type === "utilitaire" ? "fourgon" : "voiture" }, "pic")}
+      <div class="k-car nu">${visuelAnnonce(a)}
         <span class="mid"><b class="nom">${esc(a.modele.trim() || "Voiture sans nom")}${a.annee ? ` <span class="an">${esc(a.annee)}</span>` : ""}</b>
           <span class="ou">${lieu || "Lieu à préciser"}${Number.isNaN(prix) ? "" : " · " + chf(prix) + " par jour"}</span>
           <span class="k-badge ${classe}">${texte}</span></span></div>
       <div class="rang">${action}<button class="k-btn quiet" data-faire="supprimer" data-id="${esc(a.id)}">Supprimer</button></div></li>`;
   }
 
+  /* Une réservation d'une de mes voitures, vue par le propriétaire. */
+  function carteReservationProprio(x) {
+    return `<li class="k-card annonce">
+      <div class="k-car nu"><span class="mid"><b class="nom">${esc(x.modele)}</b>
+        <span class="ou">Louée par ${esc(x.locataire || "un membre")} · ${esc(quand(x.debut))} → ${esc(quand(x.fin))}</span>
+        ${x.statut === "annulee" ? "" : `<span class="ou">Tu reçois ${chf(x.gain)}</span>`}
+        ${badgeStatut(x.statut)}</span></div>
+      <div class="rang"><button class="k-btn quiet" data-faire="ecrire" data-id="${esc(x.id)}">${ic("chat")}Écrire à ${esc(x.locataire || "ce membre")}</button>
+        ${x.statut === "confirmee" ? `<button class="k-btn quiet" data-faire="annuler-loc" data-id="${esc(x.id)}">Annuler cette location</button>` : ""}</div></li>`;
+  }
+
   function vueMesVoitures() {
     const moi = jeton;
+    aJour();
     const liste = etat.voitures.slice().sort((a, b) => new Date(b.creeLe) - new Date(a.creeLe));
+    /* À venir et en cours d'abord, puis le reste, du plus récent au plus ancien. */
+    const rang = (x) => (x.statut === "en_cours" ? 0 : x.statut === "confirmee" ? 1 : 2);
+    const resaProprio = (etat.reservationsProprio || []).slice().sort((a, b) => rang(a) - rang(b) || (rang(a) < 2 ? new Date(a.debut) - new Date(b.debut) : new Date(b.debut) - new Date(a.debut)));
     if (!liste.length) {
       afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">Mes voitures</h1>
         <div class="k-vide"><h2 class="t-3">Aucune voiture en location</h2>
@@ -2161,22 +2571,59 @@
       afficher(`<section class="page etroit"><div class="entete"><h1 class="t-1" id="titre" tabindex="-1">Mes voitures</h1>
         <button class="k-btn quiet" data-faire="nouvelle">${ic("plus")}Ajouter une voiture</button></div>
         <ul class="liste">${liste.map(carteAnnonce).join("")}</ul>
-        <h2 class="t-3">Demandes</h2>
-        <p class="muted">Aucune demande pour l'instant. Les demandes de location s'afficheront ici, avec le profil vérifié du locataire et le délai pour répondre.</p>
+        <h2 class="t-3">Réservations de mes voitures</h2>
+        ${resaProprio.length ? `<ul class="liste">${resaProprio.map(carteReservationProprio).join("")}</ul>`
+          : `<p class="muted">Aucune réservation pour l'instant. Quand un membre réserve une de tes voitures, elle s'affiche ici avec son prénom et ses dates.${TEST ? " Pendant la phase de test, les réservations sont acceptées d'office." : ""}</p>`}
+        <div id="err-voitures"></div>
       </section>`);
     }
     $$("[data-faire]").forEach((b) => b.addEventListener("click", async () => {
       const faire = b.dataset.faire;
       if (faire === "nouvelle") { if (etat.compte) nouvelleAnnonce(); else location.hash = "#/ajouter/compte"; return; }
+      const zoneErr = $("#err-voitures");
+      const echec = (texte) => { if (moi !== jeton) return; occuper(b, false); if (zoneErr) zoneErr.innerHTML = erreur(texte); else toast(texte); };
+      if (faire === "ecrire") {
+        occuper(b, true);
+        const rep = await K.ouvrirConversation(b.dataset.id);
+        if (rep.erreur) { echec(phraseServeur(rep.erreur)); return; }
+        if (moi === jeton) location.hash = "#/messages/c-" + rep.conversation;
+        return;
+      }
+      if (faire === "annuler-loc") {
+        const x = (etat.reservationsProprio || []).find((y) => y.id === b.dataset.id);
+        if (!x) return;
+        const oui = await demander({ titre: "Annuler cette location ?", texte: x.locataire + " sera prévenu et entièrement remboursé. Cette action est définitive.", oui: "Annuler la location", non: "Garder la location", danger: true });
+        if (!oui || moi !== jeton) return;
+        occuper(b, true);
+        const rep = await K.suivreReservation(x.id, "annulee", { annuleeLe: new Date().toISOString(), annuleePar: "proprietaire", rembourse: null });
+        if (rep.erreur) { echec(phraseServeur(rep.erreur)); return; }
+        x.statut = "annulee"; sauver();
+        if (moi === jeton) { toast("Location annulée"); rendre(); }
+        return;
+      }
       const a = annonce(b.dataset.id);
       if (!a) return;
       if (faire === "pause" || faire === "reprise") {
-        a.statut = faire === "pause" ? "en_pause" : "en_ligne";
-        sauver(); toast(faire === "pause" ? "Voiture en pause : elle n'apparaît plus dans la recherche" : "Voiture en ligne"); rendre();
+        const statut = faire === "pause" ? "en_pause" : "en_ligne";
+        if (a.synchroLe) {
+          occuper(b, true);
+          const rep = await K.changerStatutVoiture(a.id, statut);
+          if (rep.erreur) { echec(phraseServeur(rep.erreur)); return; }
+          rafraichirPartagees(true);
+        }
+        a.statut = statut;
+        sauver(); toast(faire === "pause" ? "Voiture en pause : elle n'apparaît plus dans la recherche" : "Voiture en ligne");
+        if (moi === jeton) rendre();
         return;
       }
-      const oui = await demander({ titre: "Supprimer cette voiture ?", texte: "L'annonce et ses photos seront supprimées de cet appareil. Cette action est définitive.", oui: "Supprimer la voiture", non: "Garder la voiture", danger: true });
+      const oui = await demander({ titre: "Supprimer cette voiture ?", texte: "L'annonce et ses photos seront supprimées de Karly et de cet appareil. Les locations déjà réservées restent visibles. Cette action est définitive.", oui: "Supprimer la voiture", non: "Garder la voiture", danger: true });
       if (!oui || moi !== jeton) return;
+      if (a.synchroLe) {
+        occuper(b, true);
+        const rep = await K.supprimerVoiture(a.id);
+        if (rep.erreur) { echec(phraseServeur(rep.erreur)); return; }
+        rafraichirPartagees(true);
+      }
       etat.voitures = etat.voitures.filter((x) => x.id !== a.id);
       sauver();
       S.supprimerPhotos("voiture|" + a.id + "|").catch(() => undefined);
@@ -2249,8 +2696,9 @@
       afficher(`<section class="page etroit">${tete}
         <h1 class="t-1" id="titre" tabindex="-1">Ton permis de circulation</h1>
         <p>${accueil ? "Ton compte est créé. " : ""}Photographie le recto de ton permis de circulation, la carte grise. Karly y lit ta plaque, ta voiture et son année, et prépare l'annonce : tu vérifieras tout à l'étape suivante.</p>
+        ${TEST ? `<p class="k-notice">${ic("info")}<span>Phase de test : la photo est facultative. Sans elle, tu rempliras l'annonce à la main à l'étape suivante.</span></p>` : ""}
         <div class="permis-photo"><label class="angle" id="c-permis"></label></div>
-        <p class="muted small" id="conseil-permis">Le permis doit être à ton nom. Pose-le à plat, bien éclairé, sans reflet. La photo reste sur ton appareil : elle n'est envoyée nulle part.</p>
+        <p class="muted small" id="conseil-permis">${TEST ? "" : "Le permis doit être à ton nom. "}Pose-le à plat, bien éclairé, sans reflet. La photo reste sur ton appareil : elle n'est envoyée nulle part.</p>
         <div id="lecture"></div>
         <div id="e-permis"></div>
         <button class="k-btn block" id="continuer">Continuer vers ta voiture</button>
@@ -2275,6 +2723,13 @@
           return `<div class="k-notice ${echec ? "err" : ""}" role="${echec ? "alert" : "status"}">${ic(echec ? "alert" : "info")}<span>${phrase}
             <span class="rang">${echec === "image" ? `<button type="button" class="k-btn" data-reprendre>Reprendre la photo</button>` : `<button type="button" class="k-btn" data-relire>${echec ? "Réessayer la lecture" : "Lire mon permis"}</button>`}</span></span></div>`;
         }
+        if (!p.titulaire && TEST) {
+          /* Phase de test : un permis à un autre nom ne bloque pas. On le signale, et ce qui a été lu sert quand même. */
+          const lu = a.lu || {};
+          const valeurs = [lu.plaque, lu.modele, lu.annee, lu.places ? lu.places + " places" : "", lu.energie].filter(Boolean);
+          return `<p class="k-notice warn" role="status">${ic("alert")}<span>${p.ressemble ? "<b>Ton nom n'a pas été trouvé sur ce permis.</b> Pendant la phase de test, tu peux continuer quand même." : "<b>Cette photo n'a pas pu être lue comme un permis de circulation.</b> Tu peux la reprendre, ou continuer et remplir l'annonce à la main."}
+            ${valeurs.length ? " Lu sur la photo : " + valeurs.map(esc).join(" · ") + "." : ""}</span></p>`;
+        }
         if (!p.titulaire) {
           const phrase = !p.ressemble
             ? "<b>Cette photo n'a pas pu être lue comme un permis de circulation.</b> Reprends le recto du permis, à plat, bien éclairé et sans reflet."
@@ -2282,7 +2737,7 @@
           return `<div class="k-notice err" role="alert">${ic("alert")}<span>${phrase}
             <span class="rang"><button type="button" class="k-btn" data-reprendre>Reprendre la photo</button>${p.ressemble ? `<a class="k-link" href="#/profil">Corriger mon nom</a>` : ""}</span></span></div>`;
         }
-        if (p.nom !== nomCompte()) {
+        if (!TEST && p.nom !== nomCompte()) {
           return `<div class="k-notice err" role="alert">${ic("alert")}<span>Le nom de ton compte a changé depuis la lecture du permis. Reprends la photo pour vérifier qu'il est à ton nom.
             <span class="rang"><button type="button" class="k-btn" data-reprendre>Reprendre la photo</button></span></span></div>`;
         }
@@ -2350,7 +2805,7 @@
         if (texte !== null) {
           const r = LP.analyser(texte, etat.compte);
           a.permis = { date, lu: true, titulaire: r.titulaire, ressemble: r.ressemble, nom: nomCompte() };
-          if (r.titulaire) appliquer(r.champs);
+          if (r.titulaire || TEST) appliquer(r.champs);
           sauver();
         }
         if (ici()) { echec = code; dessiner(); }
@@ -2433,7 +2888,7 @@
         <p>${dejaLu ? "Une partie de l'annonce vient de ton permis. Vérifie les champs marqués « Lu sur ton permis » : la lecture d'une photo peut se tromper. Complète le reste."
           : "Ces informations s'affichent sur l'annonce. Tout est enregistré au fur et à mesure : tu peux t'arrêter et reprendre plus tard."}</p>
         <form id="f" novalidate>
-          ${champ("plaque", "Plaque d'immatriculation", saisie("plaque", a.plaque || "", 10), [lu("plaque"), "Elle n'apparaît pas sur l'annonce."].filter(Boolean).join(" "))}
+          ${champ("plaque", "Plaque d'immatriculation", saisie("plaque", a.plaque || "", 10), [lu("plaque"), TEST ? "Facultatif pendant la phase de test." : "", "Elle n'apparaît pas sur l'annonce."].filter(Boolean).join(" "))}
           ${champ("modele", "Marque et modèle", saisie("modele", a.modele, 40), lu("modele"))}
           <div class="duo">${champ("annee", "Année", saisie("annee", a.annee, 4, "numeric"), lu("annee"))}${champ("km", "Kilométrage", saisie("km", a.km, 7, "numeric"))}</div>
           ${champ("type", "Type de voiture", liste("type", TYPES, a.type), lu("type"))}
@@ -2461,10 +2916,13 @@
         liens.forEach((u) => URL.revokeObjectURL(u)); liens = [];
         $("#c-photos").innerHTML = PHOTOS_ANNONCE.map((nom, k) => {
           const x = photos[k];
+          /* Une photo déjà publiée depuis un autre appareil : elle vient du serveur. */
+          const publiee = !x && a.photosServeur && a.photosServeur[k] && a.synchroLe && etat.compte && K.pret();
           let image = `<span class="vide">${ic("camera")}</span>`;
           if (x) { const u = URL.createObjectURL(x.blob); liens.push(u); image = `<img src="${u}" alt="">`; }
-          return `<li><label class="angle${x ? " fait" : ""}"><input type="file" accept="image/*" class="sr" data-i="${k}" id="photo-${k}">
-            ${image}<b>${esc(nom)}</b><small>${x ? "Ajoutée · changer" : k === 0 ? "À ajouter" : "Facultatif"}</small></label></li>`;
+          else if (publiee) image = `<img src="${esc(K.photoVoiture(etat.compte.id, a.id, k, a.synchroLe))}" alt="">`;
+          return `<li><label class="angle${x || publiee ? " fait" : ""}"><input type="file" accept="image/*" class="sr" data-i="${k}" id="photo-${k}">
+            ${image}<b>${esc(nom)}</b><small>${x ? "Ajoutée · changer" : publiee ? "Publiée · changer" : k === 0 ? "À ajouter" : "Facultatif"}</small></label></li>`;
         }).join("");
         $$("#c-photos input").forEach((c) => c.addEventListener("change", () => prendre(c)));
         if (focus != null) { const c = $("#photo-" + focus); if (c) c.focus(); }
@@ -2572,7 +3030,8 @@
 
     /* aperçu */
     const v = annonceVersVoiture(a, d);
-    const brouillon = a.statut === "brouillon";
+    /* Pas encore sur Karly : le bouton publie. Déjà publiée : il enregistre les changements. */
+    const brouillon = a.statut === "brouillon" || !a.synchroLe;
     afficher(`<section class="page etroit">${tete}
       <h1 class="t-1" id="titre" tabindex="-1">Vérifie ton annonce</h1>
       <p>Voici ce que verront les locataires dans la recherche.</p>
@@ -2587,20 +3046,39 @@
         <li>${ic("lock")}<span>Caution de ${chf(v.caution)} demandée au locataire pour la durée de la location.</span></li>
         <li>${ic("user")}<span>Âge minimum : ${v.ageMin} ans. ${v.animaux ? "Animaux acceptés." : "Animaux non acceptés."} ${v.etranger ? "Sortie à l'étranger autorisée." : "La voiture reste en Suisse."}</span></li>
       </ul>
-      <p class="k-notice">${ic("info")}<span>La mise en ligne n'est pas encore ouverte aux locataires : ta voiture apparaît dans la recherche sur cet appareil seulement. Ton permis de circulation est à ton nom ; la vérification de ton identité et du compte pour les versements se fera ici avant l'ouverture.</span></p>
+      <p class="k-notice">${ic("info")}<span>${TEST ? "Phase de test : ta voiture sera visible par tous les membres de Karly, qui pourront la réserver et t'écrire. Les réservations sont acceptées d'office. Aucune vérification n'est demandée pour l'instant." : "La vérification de ton identité et du compte pour les versements se fera ici avant l'ouverture."}</span></p>
       <div id="err"></div>
       <button class="k-btn block" id="publier">${brouillon ? "Publier ma voiture" : "Enregistrer mon annonce"}</button>
     </section>`, true);
-    $("#publier").addEventListener("click", () => {
-      const avant = a.statut;
-      if (brouillon) { a.statut = "en_ligne"; a.publieeLe = new Date().toISOString(); }
-      if (!S.ecrire()) {
-        a.statut = avant;
-        $("#err").innerHTML = erreur("L'annonce n'a pas pu être enregistrée sur cet appareil. Libère de l'espace, puis réessaie.");
+    $("#publier").addEventListener("click", async () => {
+      const bouton = $("#publier");
+      if (bouton.getAttribute("aria-busy") === "true") return;
+      $("#err").innerHTML = "";
+      /* Les photos de l'appareil partent sur le serveur ; celles déjà publiées et pas changées restent. */
+      let locales = [];
+      try { locales = await S.lirePhotos("voiture|" + a.id + "|"); } catch (e) { locales = []; }
+      const photos = [0, 1, 2].map((k) => {
+        const x = locales.find((y) => Number(y.cle.split("|")[2]) === k);
+        return x ? x.blob : a.photosServeur && a.photosServeur[k] && a.synchroLe ? true : null;
+      });
+      if (!photos[0]) { $("#err").innerHTML = erreur("La photo de l'extérieur manque sur cet appareil. Ajoute-la à l'étape des photos."); return; }
+      const statut = a.statut === "en_pause" ? "en_pause" : "en_ligne";
+      const ligne = { id: a.id, statut, modele: v.modele, annee: v.annee, km: entier(a.km, 0, 999999), type: v.type, boite: v.boite, energie: v.energie,
+        places: v.places, ville: a.ville, quartier: v.quartier, cles: v.cles, prix_jour: v.prixJour, mode: v.mode, delai_h: v.mode === "demande" ? v.delaiReponseH : 0,
+        age_min: v.ageMin, animaux: v.animaux, etranger: v.etranger, km_jour: v.kmParJour === "illimite" ? null : v.kmParJour };
+      occuper(bouton, true);
+      const rep = await K.publierVoiture(ligne, photos, { plaque: plaqueNette(a.plaque), instructions: (a.instructions || "").trim() });
+      occuper(bouton, false);
+      if (rep.erreur) {
+        if (moi === jeton) $("#err").innerHTML = erreur(rep.erreur === "session" ? phraseServeur("session") : "Ta voiture n'a pas pu être publiée. " + phraseServeur(rep.erreur));
         return;
       }
-      toast(brouillon ? "Voiture en ligne" : "Annonce enregistrée");
-      location.hash = "#/ajouter/voitures";
+      if (brouillon) a.publieeLe = new Date().toISOString();
+      Object.assign(a, { statut, synchroLe: rep.voiture.maj_le, photosServeur: [true, !!photos[1], !!photos[2]] });
+      sauver();
+      rafraichirPartagees(true);
+      toast(brouillon ? "Voiture en ligne : les membres de Karly peuvent la réserver" : "Annonce enregistrée");
+      if (moi === jeton) location.hash = "#/ajouter/voitures";
     });
   }
 
@@ -2681,10 +3159,21 @@
     p.innerHTML = c && c.prenom ? `<span aria-hidden="true">${esc(c.prenom.trim().slice(0, 1).toUpperCase())}</span>` : ic("user");
   }
 
+  /* Le bouton du haut : « Louer ma voiture » tant qu'aucune voiture n'est en ligne, « Mes voitures » ensuite. */
+  function boutonProprietaire() {
+    const b = document.querySelector(".top .louer");
+    if (!b) return;
+    /* En ligne veut dire visible des autres membres : publiée sur le serveur, et rien ne manque à l'annonce. */
+    const enLigne = etat.voitures.some((a) => a.statut === "en_ligne" && a.synchroLe && !etapeManquante(a));
+    b.textContent = enLigne ? "Mes voitures" : "Louer ma voiture";
+    b.setAttribute("href", enLigne ? "#/ajouter/voitures" : "#/ajouter");
+  }
+
   function rendre() {
     const moi = ++jeton;
     const c = chemin();
     mettreAJourStatuts();
+    boutonProprietaire();
     surExemple = null;
     livrerExemples();
     const onglet = ONGLETS[(c[0] === "inscription" || c[0] === "mot-de-passe" ? c[2] : c[0] === "connexion" ? c[1] : c[0]) || ""];

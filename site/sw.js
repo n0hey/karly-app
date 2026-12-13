@@ -3,7 +3,7 @@
    Ainsi une mise à jour du site s'affiche dès la visite suivante.
    L'outil de lecture du permis (js/vendor/tesseract, environ 6 Mo) n'est pas gardé d'avance :
    il l'est à sa première utilisation, comme tout fichier reçu du réseau. */
-const CACHE = "karly-v6";
+const CACHE = "karly-v7";
 const BASE = [
   "./", "./css/karly.css", "./css/app.css",
   "./js/mascotte.js", "./js/prix.js", "./js/lieux.js", "./js/stockage.js", "./js/permis.js", "./js/vendor/supabase.js", "./js/config.js", "./js/serveur.js", "./js/app.js",
