@@ -2592,7 +2592,7 @@
       if (faire === "annuler-loc") {
         const x = (etat.reservationsProprio || []).find((y) => y.id === b.dataset.id);
         if (!x) return;
-        const oui = await demander({ titre: "Annuler cette location ?", texte: x.locataire + " sera prévenu et entièrement remboursé. Cette action est définitive.", oui: "Annuler la location", non: "Garder la location", danger: true });
+        const oui = await demander({ titre: "Annuler cette location ?", texte: (x.locataire || "Le locataire") + " verra l'annulation dans ses locations. Le paiement n'est pas encore actif : rien n'a été débité. Cette action est définitive.", oui: "Annuler la location", non: "Garder la location", danger: true });
         if (!oui || moi !== jeton) return;
         occuper(b, true);
         const rep = await K.suivreReservation(x.id, "annulee", { annuleeLe: new Date().toISOString(), annuleePar: "proprietaire", rembourse: null });
