@@ -211,15 +211,25 @@ Une conversation s'ouvre aussi depuis la fiche voiture (« Poser une question »
 - Le bouton : « Mettre ma voiture en ligne ».
 
 **A2. Mise en ligne.** Des étapes courtes, enregistrées au fur et à mesure pour pouvoir reprendre plus tard :
-1. La plaque et le modèle (remplis automatiquement si possible), l'année et le kilométrage.
-2. Les photos guidées : extérieur, intérieur, coffre.
-3. Le lieu de stationnement et les instructions. L'adresse reste cachée jusqu'à la confirmation.
-4. Le mode de remise des clés.
-5. Le prix : un prix suggéré, modifiable, avec à côté le gain net.
-6. Le mode de réservation (immédiate ou sur demande), le délai de prévenance, la durée minimum et maximum.
-7. Les règles : âge minimum, kilomètres inclus, animaux, étranger.
-8. La vérification du propriétaire : identité, permis de circulation, IBAN. Pour une entreprise : raison sociale, numéro IDE, TVA.
-9. L'aperçu de l'annonce telle que les locataires la verront, puis « Publier ma voiture ».
+1. La voiture :
+   - d'abord, à qui elle appartient : un particulier, une entreprise, ou autre (à préciser) ;
+   - la marque, puis le modèle, choisis dans une liste qui se resserre à chaque lettre écrite (« T » montre Tesla et Toyota ; Tesla ouvre Model 3, Model 3 Long Range, Model 3 Performance…) ;
+   - « Je ne trouve pas ma voiture » : la marque et le modèle s'écrivent alors à la main ;
+   - l'année de première immatriculation, écrite ou choisie dans la liste, et le kilométrage ;
+   - le type, la boîte de vitesses, l'énergie, le nombre de places.
+   La plaque, pour remplir ces champs automatiquement, reste une idée pour plus tard.
+2. Les détails :
+   - les pneus montés : été, toutes saisons, hiver, hiver cloutés ;
+   - les équipements, à cocher, rien n'étant coché d'avance : sécurité et assistance (régulateur de vitesse, quatre roues motrices, capteurs de stationnement, caméra de recul, crochet d'attelage, chaînes à neige), confort (climatisation, sièges chauffants, compatible siège enfant), multimédia (Apple CarPlay, Android Auto, Bluetooth, prise USB, prise AUX, navigation GPS) ;
+   - une description libre, facultative.
+3. Les photos : une photo principale, celle que montre la recherche, puis jusqu'à sept autres. N'importe laquelle peut devenir la principale.
+4. Le lieu : n'importe quelle localité de Suisse (ville, village ou code postal), la rue et le numéro, un quartier facultatif, les instructions. L'adresse reste cachée jusqu'à la confirmation.
+5. Le mode de remise des clés.
+6. Le prix : un prix suggéré, modifiable, avec à côté le gain net.
+7. Le mode de réservation (immédiate ou sur demande), le délai de prévenance, la durée minimum et maximum.
+8. Les règles : âge minimum du conducteur (de 18 à 25 ans), kilomètres inclus par jour (dès 50 km, ou illimités), animaux, étranger.
+9. La vérification du propriétaire : identité, permis de circulation, IBAN. Pour une entreprise : raison sociale, numéro IDE, TVA.
+10. L'aperçu de l'annonce telle que les locataires la verront, puis « Publier ma voiture ».
 
 **A3. Après la première voiture : l'onglet devient un tableau de bord**, avec quatre sections :
 - **Demandes et aujourd'hui** :
