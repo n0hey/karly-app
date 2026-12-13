@@ -42,6 +42,7 @@ Ne pas trancher ces points à la place de l'utilisateur. Poser la question si un
 - **Remise des clés** : en main propre, boîte à clés, ou ouverture par le téléphone (demande du matériel dans les voitures). L'interface doit pouvoir accueillir les trois.
 - **Marché** : la Suisse est supposée (francs suisses, TWINT), à confirmer.
 - **Tutoiement ou vouvoiement** dans les textes de l'app.
+- **Animation du bouton de l'inscription** : garder la petite voiture, ou la remplacer par une des trois pistes de `docs/design-system/boutons-inscription.html` (le feu vert, le clignotant, le compteur). Le feu vert demanderait deux nouvelles couleurs dans le design system.
 - **Réservation immédiate ou sur demande** : la différence est retirée de la recherche. La garder sur la fiche et dans la réservation, ou n'avoir plus qu'un seul mode de réservation ?
 
 Quand un point est tranché, le déplacer dans « Décisions prises ».

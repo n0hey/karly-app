@@ -1005,7 +1005,7 @@
       <span class="tuile">${ic(ICONES_INSCRIPTION[etape])}</span>
       <p class="pas">Étape ${k + 1} sur ${etapes.length}</p>
       <h1 class="t-1" id="titre" tabindex="-1">${titre}</h1>
-      <p class="muted">${texte}</p>`;
+      ${texte ? `<p class="muted">${texte}</p>` : ""}`;
     const pied = (libelle) => `<div id="err"></div>
       <div class="pied">${arriere ? `<a class="arriere" href="${esc(arriere[0])}" aria-label="${esc(arriere[1])}">${ic("fleche")}</a>` : ""}
       <button class="k-btn" id="continuer">${esc(dernier ? "Terminer l'inscription" : libelle)}${ic("fleche")}</button></div>`;
@@ -1056,7 +1056,7 @@
     });
 
     if (etape === "compte") {
-      ecran("Crée ton compte", "Ton e-mail et un mot de passe suffisent pour commencer. Le permis et les autres documents ne sont demandés que plus tard, au moment de louer.",
+      ecran("Crée ton compte", "",
         `${champ("email", "E-mail", 'type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120"')}
         ${champMotDePasse("Mot de passe", "new-password", MDP_MIN + " caractères au minimum.")}`,
         "Créer mon compte",
@@ -1140,7 +1140,7 @@
       const liste = (nom, libelle, auto, choix) => `<label class="k-field"><span>${libelle}</span><select id="${nom}" autocomplete="${auto}" aria-describedby="e-naissance"><option value="">–</option>
         ${choix.map(([v, t]) => `<option value="${v}"${String(i[nom] || "") === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
       const suiteDe = (n, depuis, pas) => Array.from({ length: n }, (x, r) => depuis + r * pas);
-      ecran("Quelle est ta date de naissance&nbsp;?", "Il faut avoir " + AGE_COMPTE + " ans pour utiliser Karly.",
+      ecran("Quelle est ta date de naissance&nbsp;?", "",
         `<fieldset id="c-naissance"><legend class="k-legend">Date de naissance</legend>
           <div class="naissance">${liste("jour", "Jour", "bday-day", suiteDe(31, 1, 1).map((n) => [n, n]))}
             ${liste("mois", "Mois", "bday-month", MOIS.map((nom, r) => [r + 1, nom]))}
@@ -1153,7 +1153,10 @@
         $("#e-naissance").innerHTML = pb ? erreur(pb) : "";
         listes.forEach((l) => { l.parentNode.classList.toggle("err", !!pb); if (pb) l.setAttribute("aria-invalid", "true"); else l.removeAttribute("aria-invalid"); });
       };
-      listes.forEach((l) => l.addEventListener("change", () => { i[l.id] = l.value; sauver(); marquer(""); }));
+      /* L'âge minimum ne se dit que si la date choisie donne moins de 18 ans, et dès qu'elle est complète. */
+      const tropJeune = () => { const d = dateNaissance(i); return d && majeurLe(d) > new Date() ? erreursInscription(i, "naissance").naissance : ""; };
+      listes.forEach((l) => l.addEventListener("change", () => { i[l.id] = l.value; sauver(); marquer(tropJeune()); }));
+      marquer(tropJeune());
       envoi(() => {
         const pb = erreursInscription(i, "naissance").naissance || "";
         marquer(pb);

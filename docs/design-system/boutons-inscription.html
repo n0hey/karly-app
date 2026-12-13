@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karly · Bouton de l'inscription</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Onest:wght@400;500;600&display=swap">
+<style>
+/* Ébauche : quatre façons d'animer le bouton qui valide une étape de l'inscription.
+   Les jetons sont ceux de site/css/karly.css. Les deux couleurs de feu (rouge, vert) n'y existent pas encore. */
+:root{
+  color-scheme:light;
+  --color-bg:#FFFFFF; --color-sunken:#F5F5F3; --color-tint:#EEF5FC;
+  --color-text:#141B33; --color-text-muted:#5B6375; --color-line:#E8E8E4;
+  --color-action:#FFCB3D; --color-action-hover:#F6BC1E; --color-on-action:#141B33;
+  --color-navy:#141B33; --color-ok:#17693F; --color-ok-bg:#E3F4EA;
+  --feu-rouge:#FF6B5E; --feu-orange:#FFCB3D; --feu-vert:#4FD98B;
+  --font-display:"Bricolage Grotesque",system-ui,sans-serif; --font-body:"Onest",system-ui,sans-serif;
+  --radius-card:20px; --radius-pill:999px;
+  --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
+  --btn-h:56px; --tap:44px;
+  --ease:cubic-bezier(.2,.7,.2,1); --ease-trajet:cubic-bezier(.45,0,.2,1); --dur-trajet:.7s;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--color-sunken);color:var(--color-text);font:400 16px/1.5 var(--font-body)}
+main{max-width:920px;margin:0 auto;padding:var(--space-6) var(--space-4) calc(var(--space-6) * 2)}
+h1{font:700 30px/1.15 var(--font-display);letter-spacing:-.5px;margin:0}
+h2{font:700 20px/1.2 var(--font-display);margin:0}
+p{margin:0}
+.intro{color:var(--color-text-muted);margin-top:var(--space-3);max-width:60ch}
+.outils{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-5);align-items:center;margin-top:var(--space-5)}
+.outils label{display:inline-flex;gap:var(--space-2);align-items:center;font-size:14px;color:var(--color-text-muted);min-height:var(--tap)}
+.grille{display:grid;gap:var(--space-4);margin-top:var(--space-5);grid-template-columns:1fr}
+@media (min-width:680px){.grille{grid-template-columns:1fr 1fr}}
+.carte{background:var(--color-bg);border-radius:var(--radius-card);padding:var(--space-5);display:grid;gap:var(--space-3);align-content:start}
+.etiquette{font:600 12px/1 var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--color-text-muted)}
+.carte p{color:var(--color-text-muted);font-size:15px}
+.carte .k-btn{margin-top:var(--space-2)}
+.lien{font:600 14px/1 var(--font-body);background:none;border:0;color:var(--color-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:var(--tap);padding:0}
+
+/* ---------- le bouton, comme dans l'app ---------- */
+.k-btn{display:inline-flex;align-items:center;justify-content:center;width:100%;font:600 16px/1 var(--font-body);color:var(--color-on-action);background:var(--color-action);border:0;border-radius:var(--radius-pill);padding:0 var(--space-5);min-height:var(--btn-h);cursor:pointer;transition:background .16s var(--ease),transform .16s var(--ease)}
+.k-btn:hover{background:var(--color-action-hover)}
+.k-btn:active{transform:scale(.98)}
+.k-btn svg{width:20px;height:20px;flex:none}
+.contenu{display:inline-flex;align-items:center;gap:var(--space-2)}
+.k-btn.joue{position:relative;overflow:hidden;pointer-events:none}
+
+/* La fin est la même partout : le bouton devient vert pâle et une coche apparaît. */
+.coche{position:absolute;inset:0;display:grid;place-items:center;color:var(--color-ok);opacity:0;transform:scale(.4)}
+.k-btn .coche svg{width:28px;height:28px;stroke-width:2.6}
+@keyframes coche{60%{opacity:1;transform:scale(1.15)}100%{opacity:1;transform:scale(1)}}
+@keyframes fond-ok{to{background:var(--color-ok-bg)}}
+@keyframes efface{to{opacity:0}}
+
+/* ---------- actuelle : la petite voiture ---------- */
+.fx-voiture.joue{--auto:var(--tap);animation:fond-ok .01s linear var(--dur-trajet) forwards}
+.trace{position:absolute;top:0;bottom:0;left:calc(-1 * var(--auto));width:calc(100% + var(--auto));background:var(--color-ok-bg);transform:translateX(-100%);animation:trace var(--dur-trajet) var(--ease-trajet) forwards}
+.k-btn .auto{position:absolute;left:100%;top:50%;width:var(--auto);height:calc(var(--auto) * .7);margin:calc(var(--auto) * -.35) 0 0 calc(var(--auto) * -.5);color:var(--color-navy);animation:cahot .18s ease-in-out infinite alternate}
+.fx-voiture .coche{animation:coche .32s var(--ease) calc(var(--dur-trajet) * .55) forwards}
+@keyframes trace{to{transform:translateX(var(--auto))}}
+@keyframes cahot{to{transform:translateY(-1.5px)}}
+
+/* ---------- A : le feu vert ---------- */
+/* Le bouton devient un feu : rouge, orange, vert. Au vert, la coche arrive. */
+.fx-feu.joue{animation:feu-fond 1s linear forwards}
+.fx-feu.joue .contenu{animation:efface .1s linear forwards}
+@keyframes feu-fond{0%{background:var(--color-action)}12%,74%{background:var(--color-navy)}88%,100%{background:var(--color-ok-bg)}}
+.feux{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;animation:efface .1s linear .74s forwards}
+.feux i{width:13px;height:13px;border-radius:50%;background:#fff;opacity:.2}
+.feux i:nth-child(1){animation:feu-rouge .24s linear .12s forwards}
+.feux i:nth-child(2){animation:feu-orange .24s linear .32s forwards}
+.feux i:nth-child(3){animation:feu-vert .22s linear .52s forwards}
+@keyframes feu-rouge{12%,88%{background:var(--feu-rouge);opacity:1}100%{background:#fff;opacity:.2}}
+@keyframes feu-orange{12%,88%{background:var(--feu-orange);opacity:1}100%{background:#fff;opacity:.2}}
+@keyframes feu-vert{12%,100%{background:var(--feu-vert);opacity:1;transform:scale(1.15)}}
+.fx-feu .coche{animation:coche .3s var(--ease) .8s forwards}
+
+/* ---------- B : le clignotant ---------- */
+/* La flèche du bouton clignote deux fois vers la droite, comme un clignotant à défilement. */
+.fl{position:relative;display:inline-grid;width:20px;height:20px}
+.chev{position:absolute;inset:0;display:none}
+.chev svg{position:absolute;top:0;left:0;opacity:.18}
+.chev svg:nth-child(1){transform:translateX(-7px)}
+.chev svg:nth-child(3){transform:translateX(7px)}
+.fx-cli.joue .fleche{visibility:hidden}
+.fx-cli.joue .chev{display:block}
+.fx-cli.joue .chev svg{animation:cligne .3s linear 2}
+.fx-cli.joue .chev svg:nth-child(2){animation-delay:.07s}
+.fx-cli.joue .chev svg:nth-child(3){animation-delay:.14s}
+@keyframes cligne{30%,60%{opacity:1}100%{opacity:.18}}
+.fx-cli.joue{animation:fond-ok .16s linear .74s forwards}
+.fx-cli.joue .contenu{animation:efface .12s linear .72s forwards}
+.fx-cli .coche{animation:coche .3s var(--ease) .78s forwards}
+
+/* ---------- C : le compteur ---------- */
+/* Le texte monte et sort, la coche monte à sa place, comme un chiffre de compteur qui tourne. */
+.fx-cpt.joue{animation:fond-ok .28s var(--ease) .1s forwards}
+.fx-cpt.joue .contenu{animation:cpt-sort .3s cubic-bezier(.5,0,.8,.4) forwards}
+.fx-cpt .coche{opacity:1;transform:translateY(120%);animation:cpt-entre .44s cubic-bezier(.2,1.4,.4,1) .16s forwards}
+@keyframes cpt-sort{to{transform:translateY(-140%);opacity:0}}
+@keyframes cpt-entre{to{transform:translateY(0)}}
+
+/* ---------- moins de mouvement : la coche s'affiche, sans trajet ---------- */
+.calme .k-btn.joue,.calme .k-btn.joue *{animation:none !important}
+.calme .k-btn.joue{background:var(--color-ok-bg)}
+.calme .k-btn.joue .contenu,.calme .trace,.calme .auto,.calme .feux{display:none}
+.calme .coche{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="car" viewBox="8 28 106 74"><path d="M15 80Q15 60 27 58L34 44Q38 34 49 34H66Q76 34 82 44L90 57Q105 59 107 72V80Q107 87 100 87H22Q15 87 15 80Z" fill="currentColor"/><path d="M40 56L44 46Q46 41 51 41H57V56Z" fill="#fff" opacity=".85"/><path d="M61 56V41H65Q70 41 73 46L79 56Z" fill="#fff" opacity=".85"/><circle cx="38" cy="87" r="11" fill="#20242E"/><circle cx="38" cy="87" r="4.4" fill="#C9CED8"/><circle cx="85" cy="87" r="11" fill="#20242E"/><circle cx="85" cy="87" r="4.4" fill="#C9CED8"/></symbol>
+  <symbol id="i-fleche" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
+
+<main>
+  <h1>Le bouton qui valide une étape de l'inscription</h1>
+  <p class="intro">Trois nouvelles pistes, à côté de l'animation actuelle. Clique sur un bouton pour la voir. Toutes finissent de la même façon : le bouton devient vert pâle et une coche apparaît, puis l'étape suivante s'ouvre.</p>
+  <div class="outils">
+    <button class="lien" id="tout">Rejouer les quatre</button>
+    <label><input type="checkbox" id="calme"> Voir la version « moins de mouvement »</label>
+  </div>
+
+  <div class="grille">
+    <section class="carte">
+      <span class="etiquette">Actuelle</span>
+      <h2>La petite voiture</h2>
+      <p>Une voiture bleu nuit traverse le bouton et laisse une trace verte. Ludique, liée à la marque. 0,95 seconde.</p>
+      <button class="k-btn fx-voiture" data-fx="voiture"><span class="contenu">Créer mon compte <svg aria-hidden="true"><use href="#i-fleche"/></svg></span></button>
+    </section>
+
+    <section class="carte">
+      <span class="etiquette">Piste A · la plus ludique</span>
+      <h2>Le feu vert</h2>
+      <p>Le bouton devient un feu : rouge, orange, vert. Au vert, c'est validé. Tout le monde comprend sans explication. 1,1 seconde.</p>
+      <button class="k-btn fx-feu" data-fx="feu"><span class="contenu">Créer mon compte <svg aria-hidden="true"><use href="#i-fleche"/></svg></span></button>
+    </section>
+
+    <section class="carte">
+      <span class="etiquette">Piste B · la plus discrète</span>
+      <h2>Le clignotant</h2>
+      <p>La flèche du bouton clignote deux fois vers la droite, comme un clignotant, puis la coche arrive. Le texte reste lisible presque jusqu'au bout. 1,1 seconde.</p>
+      <button class="k-btn fx-cli" data-fx="cli"><span class="contenu">Créer mon compte <span class="fl"><svg class="fleche" aria-hidden="true"><use href="#i-fleche"/></svg><span class="chev" aria-hidden="true"><svg><use href="#i-chevron"/></svg><svg><use href="#i-chevron"/></svg><svg><use href="#i-chevron"/></svg></span></span></span></button>
+    </section>
+
+    <section class="carte">
+      <span class="etiquette">Piste C · la plus rapide</span>
+      <h2>Le compteur</h2>
+      <p>Le texte monte et sort, la coche monte à sa place, comme un chiffre de compteur qui tourne. Sobre et rapide. 0,6 seconde.</p>
+      <button class="k-btn fx-cpt" data-fx="cpt"><span class="contenu">Créer mon compte <svg aria-hidden="true"><use href="#i-fleche"/></svg></span></button>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const COCHE = '<span class="coche ajout" aria-hidden="true"><svg><use href="#i-check"/></svg></span>';
+  const AJOUTS = {
+    voiture: '<span class="trace ajout" aria-hidden="true"><svg class="auto"><use href="#car"/></svg></span>' + COCHE,
+    feu: '<span class="feux ajout" aria-hidden="true"><i></i><i></i><i></i></span>' + COCHE,
+    cli: COCHE,
+    cpt: COCHE,
+  };
+  const calme = document.getElementById("calme");
+  const demande = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  if (demande && demande.matches) calme.checked = true;
+  const regler = () => document.body.classList.toggle("calme", calme.checked);
+  calme.addEventListener("change", regler);
+  regler();
+
+  function jouer(bouton) {
+    if (bouton.classList.contains("joue")) return;
+    bouton.classList.add("joue");
+    bouton.insertAdjacentHTML("beforeend", AJOUTS[bouton.dataset.fx]);
+    setTimeout(() => {
+      bouton.querySelectorAll(".ajout").forEach((e) => e.remove());
+      bouton.classList.remove("joue");
+    }, 2400);
+  }
+  const boutons = Array.from(document.querySelectorAll(".k-btn"));
+  boutons.forEach((b) => b.addEventListener("click", () => jouer(b)));
+  document.getElementById("tout").addEventListener("click", () => boutons.forEach((b, k) => setTimeout(() => jouer(b), k * 350)));
+})();
+</script>
+</body>
+</html>
