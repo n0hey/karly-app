@@ -243,6 +243,10 @@ fieldset{border:0;min-width:0}
 .angle:hover .vide{background:var(--color-tint)}
 .angle:focus-within{outline:2px solid var(--color-navy);outline-offset:3px}
 .angle.fait b::after{content:" ✓"}
+/* Mise en location : la photo du permis de circulation, une seule et assez grande pour juger de sa netteté. */
+.permis-photo .angle{max-width:calc(var(--column) / 2)}
+.permis-photo .angle img,.permis-photo .angle .vide{aspect-ratio:3/2}
+.k-notice .rang{margin-top:var(--space-2)}
 
 .aides{display:grid;gap:var(--space-3)}
 .aides summary{font-weight:600;cursor:pointer;min-height:var(--tap);display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);list-style:none}

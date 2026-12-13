@@ -1,7 +1,8 @@
 /* Karly · l'app.
    Une seule page, des écrans choisis par l'adresse (#/voiture/fiat-500, #/locations…).
    Le compte et le profil sont enregistrés sur le serveur (js/serveur.js). Les voitures viennent encore de
-   donnees/voitures.json ; les locations, les messages et les voitures mises en location vivent sur l'appareil. */
+   donnees/voitures.json ; les locations, les messages et les voitures mises en location vivent sur l'appareil.
+   Le permis de circulation se lit sur l'appareil (js/permis.js). */
 (function () {
   "use strict";
 
@@ -9,6 +10,7 @@
   const L = window.KarlyLieux;
   const M = window.KarlyMascotte;
   const S = window.KarlyStockage;
+  const LP = window.KarlyPermis;
   const etat = S.lire();
   /* Si le fichier du serveur n'a pas pu être chargé, chaque demande échoue proprement au lieu de planter. */
   const K = window.KarlyServeur || new Proxy({}, { get: (o, nom) => nom === "pret" ? () => false : nom === "surDeconnexion" ? () => {} : () => Promise.resolve({ erreur: "indisponible" }) });
@@ -967,7 +969,7 @@
   }
   function inscriptionEnCours() { return !etat.compte && !!etat.inscription && !!etat.inscription.email; }
 
-  function suiteInscription(suite) { return ["locations", "messages", "profil", "reserver"].includes(suite[0]) ? suite : []; }
+  function suiteInscription(suite) { return ["locations", "messages", "profil", "reserver", "ajouter"].includes(suite[0]) ? suite : []; }
   function adresseSuite(suite) { return "#/" + suite.map(encodeURIComponent).join("/"); }
   function queue(suite) { return suite.length ? "/" + suite.map(encodeURIComponent).join("/") : ""; }
   /* L'écran d'où la personne venait, pour le bouton de retour. */
@@ -975,12 +977,13 @@
     return suite[0] === "reserver" ? ["#/reserver/" + encodeURIComponent(suite[1] || "") + "/options", "Retour à la réservation"]
       : suite[0] === "locations" ? [adresseSuite(suite), "Retour aux locations"]
       : suite[0] === "messages" ? [adresseSuite(suite), "Retour aux messages"]
-      : suite[0] === "profil" ? ["#/profil", "Retour au profil"] : ["#/", "Retour aux voitures"];
+      : suite[0] === "profil" ? ["#/profil", "Retour au profil"]
+      : suite[0] === "ajouter" ? ["#/ajouter", "Retour à Louer ma voiture"] : ["#/", "Retour aux voitures"];
   }
   /* Où aller une fois le compte créé : la voiture à mettre en ligne si la personne l'a demandé, sinon l'écran d'où elle venait. */
   function apresInscription(suite) {
     const a = etat.apresInscription && annonce(etat.apresInscription.annonce);
-    return a ? "#/ajouter/voiture/" + encodeURIComponent(a.id) + "/voiture" : adresseSuite(suite);
+    return a ? "#/ajouter/voiture/" + encodeURIComponent(a.id) + "/permis" : adresseSuite(suite);
   }
 
   function vueInscription(demandee, reste) {
@@ -1984,8 +1987,11 @@
   }
 
   /* ================= AJOUTER : louer sa voiture ================= */
-  const ETAPES_ANNONCE = [["voiture", "Voiture"], ["photos", "Photos"], ["lieu", "Lieu"], ["prix", "Prix"], ["apercu", "Aperçu"]];
+  const ETAPES_ANNONCE = [["permis", "Permis"], ["voiture", "Voiture"], ["photos", "Photos"], ["lieu", "Lieu"], ["prix", "Prix"], ["apercu", "Aperçu"]];
   const PHOTOS_ANNONCE = ["Extérieur", "Intérieur", "Coffre"];
+  const CANTONS = ["AG", "AI", "AR", "BE", "BL", "BS", "FR", "GE", "GL", "GR", "JU", "LU", "NE", "NW", "OW", "SG", "SH", "SO", "SZ", "TG", "TI", "UR", "VD", "VS", "ZG", "ZH"];
+  /* Les champs de l'étape « Ta voiture » que la lecture du permis peut remplir. */
+  const LUS_SUR_PERMIS = ["plaque", "modele", "annee", "places", "energie", "type"];
   const ENERGIES = ["Essence", "Diesel", "Hybride", "Électrique"];
   const STATUTS_ANNONCE = { brouillon: ["warn", "À compléter"], en_ligne: ["ok", "En ligne"], en_pause: ["plain", "En pause"] };
   /* Exemples, comme les barèmes de prix.js : les montants réels ne sont pas encore décidés. */
@@ -1998,6 +2004,9 @@
   etat.voitures.forEach((a) => { if (a.kmJour === undefined) a.kmJour = a.mode ? "100" : ""; });
 
   function annonce(id) { return etat.voitures.find((a) => a.id === id); }
+  function clePermis(id) { return "permis|" + id + "|recto"; }
+  /* La lecture du permis en cours (une à la fois) : elle continue si l'on quitte l'écran, et l'écran la retrouve en revenant. */
+  let lecturePermis = null;
   function entier(v, min, max) {
     const t = String(v == null ? "" : v).replace(/[\s']/g, "");
     const n = /^\d+$/.test(t) ? Number(t) : NaN;
@@ -2009,11 +2018,26 @@
     return /^\d{1,4}(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : NaN;
   }
 
+  /* Le nom du compte tel qu'il a été comparé au permis : s'il change, le permis doit être relu. */
+  function nomCompte() { return etat.compte ? ((etat.compte.prenom || "") + " " + (etat.compte.nom || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim() : ""; }
+  /* « vd 123 456 » devient « VD 123456 ». Une chaîne vide si ce n'est pas une plaque suisse. */
+  function plaqueNette(v) {
+    const m = String(v || "").toUpperCase().replace(/[\s.·'-]/g, "").match(/^([A-Z]{2})(\d{1,6})$/);
+    return m && CANTONS.includes(m[1]) ? m[1] + " " + m[2] : "";
+  }
+
   /* Ce qui manque à une étape : un message par champ. Un objet vide veut dire que l'étape est complète. */
   function erreursAnnonce(a, etape) {
     const e = {};
-    if (etape === "voiture") {
+    if (etape === "permis") {
+      const p = a.permis;
+      if (!p || !p.date) e.permis = "Ajoute la photo du recto de ton permis de circulation.";
+      else if (!p.lu) e.permis = "Ton permis n'a pas encore été lu. Lance la lecture pour continuer.";
+      else if (!p.titulaire) e.permis = "Ce permis n'est pas à ton nom. Seul le détenteur inscrit sur le permis peut mettre la voiture en location.";
+      else if (etat.compte && p.nom !== nomCompte()) e.permis = "Le nom de ton compte a changé depuis la lecture du permis. Reprends la photo pour le vérifier.";
+    } else if (etape === "voiture") {
       const max = new Date().getFullYear() + 1;
+      if (!plaqueNette(a.plaque)) e.plaque = "Écris la plaque comme sur le permis, par exemple « VD 123456 ».";
       if (!a.modele || a.modele.trim().length < 2) e.modele = "Écris la marque et le modèle, par exemple « Fiat 500 ».";
       if (Number.isNaN(entier(a.annee, 1990, max))) e.annee = "Écris l'année de la voiture, entre 1990 et " + max + ".";
       if (Number.isNaN(entier(a.km, 0, 999999))) e.km = "Écris le kilométrage affiché au compteur, en chiffres.";
@@ -2060,10 +2084,10 @@
 
   /* Renvoie une annonce vide à remplir (celle déjà commencée s'il y en a une), ou null si l'appareil refuse l'enregistrement. */
   function creerAnnonce() {
-    let a = etat.voitures.find((x) => x.statut === "brouillon" && !x.modele && !(x.photos && x.photos[0]));
+    let a = etat.voitures.find((x) => x.statut === "brouillon" && !x.modele && !(x.photos && x.photos[0]) && !(x.permis && x.permis.date));
     if (!a) {
       a = { id: "m" + Date.now().toString(36), statut: "brouillon", creeLe: new Date().toISOString(),
-        modele: "", annee: "", km: "", type: "", boite: "", energie: "", places: "", photos: {},
+        permis: null, lu: {}, plaque: "", modele: "", annee: "", km: "", type: "", boite: "", energie: "", places: "", photos: {},
         ville: "", villeNom: "", quartier: "", instructions: "", cles: "", prix: "", mode: "", delai: "", kmJour: "", ageMin: "", animaux: false, etranger: false };
       etat.voitures.push(a);
       if (!S.ecrire()) { etat.voitures.pop(); toast("Cet appareil refuse l'enregistrement. Libère de l'espace, puis réessaie."); return null; }
@@ -2072,7 +2096,19 @@
   }
   function nouvelleAnnonce() {
     const a = creerAnnonce();
-    if (a) location.hash = "#/ajouter/voiture/" + a.id + "/voiture";
+    if (a) location.hash = "#/ajouter/voiture/" + a.id + "/permis";
+  }
+
+  /* Le permis de circulation doit être au nom du compte : la mise en ligne commence donc connecté. */
+  function compteRequisAnnonce(suite) {
+    vueCompteRequis("Louer ma voiture", "Crée ton compte pour mettre ta voiture en ligne",
+      "Ta voiture doit être à ton nom : Karly compare le détenteur inscrit sur ton permis de circulation avec le nom de ton compte.", suite);
+  }
+  /* « Mettre ma voiture en ligne » sans être connecté : une fois le compte ouvert, on revient ici et la mise en ligne commence. */
+  function vueAjouterCompte() {
+    if (!etat.compte) { compteRequisAnnonce(["ajouter", "compte"]); return; }
+    const a = creerAnnonce();
+    location.replace(a ? "#/ajouter/voiture/" + encodeURIComponent(a.id) + "/permis" : "#/ajouter");
   }
 
   function vueAjouter() {
@@ -2087,9 +2123,11 @@
         <li>${ic("card")}<span><b>Versement à une date connue</b> d'avance.</span></li>
       </ul>
       <button class="k-btn block" id="commencer">Mettre ma voiture en ligne</button>
-      <p class="muted small centre">Cinq étapes courtes. Tu peux t'arrêter et reprendre plus tard.</p>
+      <p class="muted small centre">On commence par une photo de ton permis de circulation : Karly en tire ton annonce. Tu peux t'arrêter et reprendre plus tard.</p>
     </section>`);
-    $("#commencer").addEventListener("click", nouvelleAnnonce);
+    $("#commencer").addEventListener("click", () => {
+      if (etat.compte) nouvelleAnnonce(); else location.hash = "#/ajouter/compte";
+    });
   }
 
   function carteAnnonce(a) {
@@ -2117,7 +2155,7 @@
     if (!liste.length) {
       afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">Mes voitures</h1>
         <div class="k-vide"><h2 class="t-3">Aucune voiture en location</h2>
-        <p class="muted">Mets ta voiture en ligne en cinq étapes courtes. Tu peux t'arrêter et reprendre plus tard.</p>
+        <p class="muted">Mets ta voiture en ligne en six étapes courtes, à partir d'une photo de ton permis de circulation. Tu peux t'arrêter et reprendre plus tard.</p>
         <button class="k-btn" data-faire="nouvelle">Mettre ma voiture en ligne</button></div></section>`);
     } else {
       afficher(`<section class="page etroit"><div class="entete"><h1 class="t-1" id="titre" tabindex="-1">Mes voitures</h1>
@@ -2129,7 +2167,7 @@
     }
     $$("[data-faire]").forEach((b) => b.addEventListener("click", async () => {
       const faire = b.dataset.faire;
-      if (faire === "nouvelle") { nouvelleAnnonce(); return; }
+      if (faire === "nouvelle") { if (etat.compte) nouvelleAnnonce(); else location.hash = "#/ajouter/compte"; return; }
       const a = annonce(b.dataset.id);
       if (!a) return;
       if (faire === "pause" || faire === "reprise") {
@@ -2142,6 +2180,7 @@
       etat.voitures = etat.voitures.filter((x) => x.id !== a.id);
       sauver();
       S.supprimerPhotos("voiture|" + a.id + "|").catch(() => undefined);
+      S.supprimerPhotos(clePermis(a.id)).catch(() => undefined);
       toast("Voiture supprimée"); rendre();
     }));
   }
@@ -2149,6 +2188,7 @@
   async function vueAnnonce(moi, id, etape) {
     const a = annonce(id);
     if (!a) { vueIntrouvable("Cette voiture n'existe pas sur cet appareil."); return; }
+    if (!etat.compte) { compteRequisAnnonce(["ajouter", "voiture", a.id].concat(etape ? [etape] : [])); return; }
     const ids = ETAPES_ANNONCE.map((e) => e[0]);
     const base = "#/ajouter/voiture/" + encodeURIComponent(a.id) + "/";
     const manque = etapeManquante(a);
@@ -2200,33 +2240,209 @@
       });
     }
 
-    if (etape === "voiture") {
+    /* L'étape du permis : une photo du recto, lue sur l'appareil. Elle remplit l'étape suivante et vérifie que la voiture est au nom du compte. */
+    async function etapePermis() {
       /* Juste après l'inscription d'un propriétaire : la mise en ligne s'ouvre, et on peut la remettre à plus tard. */
       const accueil = etat.apresInscription && etat.apresInscription.annonce === a.id ? etat.apresInscription : null;
+      const cle = clePermis(a.id);
+      const nomAffiche = [etat.compte.prenom, etat.compte.nom].filter((x) => x && String(x).trim()).join(" ");
       afficher(`<section class="page etroit">${tete}
-        <h1 class="t-1" id="titre" tabindex="-1">Ta voiture</h1>
-        <p>${accueil ? "Ton compte est créé. Décris ta voiture pour la mettre en ligne, ou passe cette étape : tu pourras le faire plus tard depuis « Louer ma voiture »."
-          : "Ces informations s'affichent sur l'annonce. Tout est enregistré au fur et à mesure : tu peux t'arrêter et reprendre plus tard."}</p>
-        <form id="f" novalidate>
-          ${champ("modele", "Marque et modèle", saisie("modele", a.modele, 40))}
-          <div class="duo">${champ("annee", "Année", saisie("annee", a.annee, 4, "numeric"))}${champ("km", "Kilométrage", saisie("km", a.km, 7, "numeric"))}</div>
-          ${champ("type", "Type de voiture", liste("type", TYPES, a.type))}
-          <div class="duo">${champ("boite", "Boîte de vitesses", liste("boite", [["manuelle", "Manuelle"], ["automatique", "Automatique"]], a.boite))}${champ("energie", "Énergie", liste("energie", ENERGIES.map((x) => [x, x]), a.energie))}</div>
-          ${champ("places", "Nombre de places", liste("places", [2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, n + " places"]), a.places))}
-          <button class="k-btn block">Continuer vers les photos</button>
-          ${accueil ? `<button type="button" class="k-btn sec block" id="passer">Passer cette étape</button>` : ""}
-        </form></section>`, true);
-      const champs = ["modele", "annee", "km", "type", "boite", "energie", "places"];
-      formulaire(champs, () => { champs.forEach((nom) => { a[nom] = $("#" + nom).value; }); });
+        <h1 class="t-1" id="titre" tabindex="-1">Ton permis de circulation</h1>
+        <p>${accueil ? "Ton compte est créé. " : ""}Photographie le recto de ton permis de circulation, la carte grise. Karly y lit ta plaque, ta voiture et son année, et prépare l'annonce : tu vérifieras tout à l'étape suivante.</p>
+        <div class="permis-photo"><label class="angle" id="c-permis"></label></div>
+        <p class="muted small" id="conseil-permis">Le permis doit être à ton nom. Pose-le à plat, bien éclairé, sans reflet. La photo reste sur ton appareil : elle n'est envoyée nulle part.</p>
+        <div id="lecture"></div>
+        <div id="e-permis"></div>
+        <button class="k-btn block" id="continuer">Continuer vers ta voiture</button>
+        ${accueil ? `<button type="button" class="k-btn sec block" id="passer">Passer cette étape</button>` : ""}
+      </section>`, true);
+
+      let photo = null;      // { blob, date } : la photo gardée sur l'appareil
+      let echec = "";        // « image » ou « demarrage » : la dernière lecture n'a pas abouti
+      let stockage = true;   // false si l'appareil refuse d'enregistrer des photos
+      const enCours = () => !!(lecturePermis && lecturePermis.id === a.id);
+
+      function resultat() {
+        if (!stockage) return `<p class="k-notice err" role="alert">${ic("alert")}<span>Cet appareil ne permet pas d'enregistrer des photos (navigation privée ou stockage désactivé). Ouvre Karly dans une fenêtre normale pour photographier ton permis.</span></p>`;
+        if (enCours()) return `<p class="k-notice" role="status">${ic("clock")}<span>Lecture du permis en cours… <span id="avance" aria-hidden="true">${Math.round((lecturePermis.part || 0) * 100)} %</span></span></p>`;
+        const p = a.permis;
+        if (!p || !photo) return "";
+        if (!p.lu) {
+          const phrase = echec === "image" ? "Cette image n'a pas pu être ouverte. Reprends la photo, ou choisis une image JPEG ou PNG."
+            : echec === "demarrage" ? (navigator.onLine === false ? "Tu es hors ligne : la première lecture d'un permis a besoin du réseau. Ensuite, elle marche sans."
+              : "La lecture du permis n'a pas pu démarrer. Vérifie ta connexion, puis réessaie.")
+            : "Ce permis n'a pas encore été lu.";
+          return `<div class="k-notice ${echec ? "err" : ""}" role="${echec ? "alert" : "status"}">${ic(echec ? "alert" : "info")}<span>${phrase}
+            <span class="rang">${echec === "image" ? `<button type="button" class="k-btn" data-reprendre>Reprendre la photo</button>` : `<button type="button" class="k-btn" data-relire>${echec ? "Réessayer la lecture" : "Lire mon permis"}</button>`}</span></span></div>`;
+        }
+        if (!p.titulaire) {
+          const phrase = !p.ressemble
+            ? "<b>Cette photo n'a pas pu être lue comme un permis de circulation.</b> Reprends le recto du permis, à plat, bien éclairé et sans reflet."
+            : `<b>Ton nom n'a pas été trouvé sur ce permis.</b> Seul le détenteur inscrit sur le permis de circulation peut mettre la voiture en location. Si c'est bien ton permis, reprends la photo, à plat et sans reflet. Le nom de ton compte est « ${esc(nomAffiche)} » : s'il est mal écrit, corrige-le dans ton profil.`;
+          return `<div class="k-notice err" role="alert">${ic("alert")}<span>${phrase}
+            <span class="rang"><button type="button" class="k-btn" data-reprendre>Reprendre la photo</button>${p.ressemble ? `<a class="k-link" href="#/profil">Corriger mon nom</a>` : ""}</span></span></div>`;
+        }
+        if (p.nom !== nomCompte()) {
+          return `<div class="k-notice err" role="alert">${ic("alert")}<span>Le nom de ton compte a changé depuis la lecture du permis. Reprends la photo pour vérifier qu'il est à ton nom.
+            <span class="rang"><button type="button" class="k-btn" data-reprendre>Reprendre la photo</button></span></span></div>`;
+        }
+        const lu = a.lu || {};
+        const valeurs = [lu.plaque, lu.modele, lu.annee, lu.places ? lu.places + " places" : "", lu.energie, lu.type === "utilitaire" ? "utilitaire" : ""].filter(Boolean);
+        const noms = { plaque: "la plaque", modele: "la marque et le modèle", annee: "l'année", places: "le nombre de places" };
+        const manque = Object.keys(noms).filter((nom) => !lu[nom]).map((nom) => noms[nom]);
+        const fin = !valeurs.length ? "Les informations de la voiture n'ont pas pu être lues : tu les écriras à l'étape suivante."
+          : "Lu sur la photo : " + valeurs.map(esc).join(" · ") + "." + (manque.length ? " Pas lu : " + manque.join(", ") + ". Tu l'écriras à l'étape suivante." : "");
+        return `<p class="k-notice ok" role="status">${ic("check")}<span><b>Le permis est à ton nom.</b> ${fin}</span></p>`;
+      }
+
+      function dessiner(focus) {
+        liens.forEach((u) => URL.revokeObjectURL(u)); liens = [];
+        const bon = !!(photo && !Object.keys(erreursAnnonce(a, "permis")).length);
+        let image = `<span class="vide">${ic("camera")}</span>`;
+        if (photo) { const u = URL.createObjectURL(photo.blob); liens.push(u); image = `<img src="${u}" alt="">`; }
+        const carte = $("#c-permis");
+        carte.classList.toggle("fait", bon);
+        carte.innerHTML = `<input type="file" accept="image/*" class="sr" id="photo-permis" aria-describedby="conseil-permis e-permis"${stockage && !enCours() ? "" : " disabled"}>
+          ${image}<b>Recto du permis</b><small>${photo ? "Changer la photo" : "Photographier mon permis"}</small>`;
+        $("#photo-permis").addEventListener("change", (e) => prendre(e.target));
+        $("#lecture").innerHTML = resultat();
+        $("#continuer").setAttribute("aria-busy", enCours() ? "true" : "false");
+        /* Le permis est refusé ou pas lu : l'action de l'écran devient celle du message (reprendre la photo, relire). */
+        $("#continuer").hidden = !enCours() && !!photo && stockage && !!a.permis && !!erreursAnnonce(a, "permis").permis;
+        const reprendre = $("[data-reprendre]"), relire = $("[data-relire]");
+        if (reprendre) reprendre.addEventListener("click", () => $("#photo-permis").click());
+        if (relire) relire.addEventListener("click", () => { if (photo) lire(photo.blob, photo.date); });
+        if (focus) { const c = $("#photo-permis"); if (c) c.focus(); }
+      }
+
+      /* Les champs lus remplissent l'annonce, sans écraser ce que le propriétaire a corrigé lui-même. */
+      function appliquer(champs) {
+        const avant = a.lu || {}, lu = {};
+        LUS_SUR_PERMIS.forEach((nom) => {
+          const v = champs[nom];
+          if (!v) return;
+          const actuel = String(a[nom] == null ? "" : a[nom]);
+          if (!actuel.trim() || actuel === String(avant[nom] == null ? "" : avant[nom])) a[nom] = v;
+          lu[nom] = v;
+        });
+        a.lu = lu;
+      }
+
+      async function lire(source, date) {
+        if (enCours()) return;
+        if (!LP) { echec = "demarrage"; dessiner(); return; }
+        echec = "";
+        lecturePermis = { id: a.id, date, part: 0 };
+        $("#e-permis").innerHTML = "";
+        dessiner();
+        const ici = () => moi === jeton;
+        let texte = null, code = "";
+        try {
+          texte = await LP.lire(source, (part) => {
+            if (lecturePermis && lecturePermis.date === date) lecturePermis.part = part;
+            const x = $("#avance");
+            if (x && location.hash === base + "permis") x.textContent = Math.round(part * 100) + " %";
+          });
+        } catch (e) { code = e && e.code === "image" ? "image" : "demarrage"; }
+        lecturePermis = null;
+        /* Une autre photo a été prise entre-temps : cette lecture ne compte plus. */
+        if (!a.permis || a.permis.date !== date) return;
+        if (texte !== null) {
+          const r = LP.analyser(texte, etat.compte);
+          a.permis = { date, lu: true, titulaire: r.titulaire, ressemble: r.ressemble, nom: nomCompte() };
+          if (r.titulaire) appliquer(r.champs);
+          sauver();
+        }
+        if (ici()) { echec = code; dessiner(); }
+        else if (location.hash === base + "permis") rendre();
+      }
+
+      async function prendre(c) {
+        const fichier = c.files && c.files[0];
+        if (!fichier) return;
+        /* Le résultat de la photo précédente ne vaut plus : on ne le laisse pas croire fini. */
+        $("#e-permis").innerHTML = "";
+        $("#lecture").innerHTML = `<p class="k-notice" role="status">${ic("clock")}<span>Préparation de la photo…</span></p>`;
+        $("#continuer").setAttribute("aria-busy", "true");
+        let blob;
+        try { blob = await reduire(fichier); }
+        catch (e) {
+          if (moi !== jeton) return;
+          dessiner();
+          $("#e-permis").innerHTML = erreur("Cette image n'a pas pu être ouverte. Reprends la photo, ou choisis une image JPEG ou PNG.");
+          return;
+        }
+        const date = new Date().toISOString();
+        try { await S.mettrePhoto(cle, blob, date); }
+        catch (e) {
+          if (moi !== jeton) return;
+          dessiner();
+          $("#e-permis").innerHTML = erreur("La photo n'a pas pu être enregistrée sur cet appareil. Libère de l'espace, puis réessaie.");
+          return;
+        }
+        a.permis = { date, lu: false };
+        /* La mise en ligne est commencée : « Passer cette étape » n'a plus lieu d'être. */
+        if (etat.apresInscription && etat.apresInscription.annonce === a.id) etat.apresInscription = null;
+        sauver();
+        if (moi !== jeton) return;
+        photo = { blob, date };
+        const passer = $("#passer");
+        if (passer) passer.remove();
+        /* La photo d'origine, plus grande que celle qu'on garde, se lit mieux. */
+        lire(fichier, date);
+      }
+
+      $("#continuer").addEventListener("click", () => {
+        const pb = enCours() ? "La lecture du permis est en cours : attends quelques secondes." : erreursAnnonce(a, "permis").permis;
+        $("#e-permis").innerHTML = pb ? erreur(pb) : "";
+        if (pb) { const c = $("#photo-permis"); if (c && !c.disabled) c.focus(); return; }
+        suivant();
+      });
       if (accueil) $("#passer").addEventListener("click", () => {
-        /* Rien n'a été écrit : l'annonce vide n'encombre pas « Mes voitures ». */
-        const rien = champs.every((nom) => !String(a[nom] || "").trim());
+        /* Rien n'a été commencé : l'annonce vide n'encombre pas « Mes voitures ». */
+        const rien = !(a.permis && a.permis.date) && !String(a.modele || "").trim();
         if (rien) etat.voitures = etat.voitures.filter((x) => x.id !== a.id);
         etat.apresInscription = null;
         sauver();
         toast(rien ? "Tu pourras mettre ta voiture en ligne plus tard, depuis « Louer ma voiture »" : "Ta voiture t'attend dans « Mes voitures »");
         location.replace(accueil.suite || "#/");
       });
+
+      let lues = null;
+      try { lues = await S.lirePhotos(cle); } catch (e) { lues = null; }
+      if (moi !== jeton) return;
+      if (lues === null) stockage = false;
+      else {
+        const x = lues.find((y) => y.cle === cle);
+        if (x) photo = { blob: x.blob, date: x.date };
+        /* L'annonce ne retient que la photo réellement présente sur l'appareil. */
+        if (!x && a.permis) { a.permis = null; sauver(); }
+        else if (x && a.permis && a.permis.date !== x.date) { a.permis = { date: x.date, lu: false }; sauver(); }
+      }
+      dessiner();
+    }
+
+    if (etape === "permis") { etapePermis(); return; }
+
+    if (etape === "voiture") {
+      /* Un champ rempli par la lecture du permis, et pas retouché depuis, le dit sous le champ. */
+      const lu = (nom) => (a.lu && a.lu[nom] != null && String(a[nom]) === String(a.lu[nom]) ? "Lu sur ton permis : vérifie." : "");
+      const dejaLu = LUS_SUR_PERMIS.some((nom) => lu(nom));
+      afficher(`<section class="page etroit">${tete}
+        <h1 class="t-1" id="titre" tabindex="-1">Ta voiture</h1>
+        <p>${dejaLu ? "Une partie de l'annonce vient de ton permis. Vérifie les champs marqués « Lu sur ton permis » : la lecture d'une photo peut se tromper. Complète le reste."
+          : "Ces informations s'affichent sur l'annonce. Tout est enregistré au fur et à mesure : tu peux t'arrêter et reprendre plus tard."}</p>
+        <form id="f" novalidate>
+          ${champ("plaque", "Plaque d'immatriculation", saisie("plaque", a.plaque || "", 10), [lu("plaque"), "Elle n'apparaît pas sur l'annonce."].filter(Boolean).join(" "))}
+          ${champ("modele", "Marque et modèle", saisie("modele", a.modele, 40), lu("modele"))}
+          <div class="duo">${champ("annee", "Année", saisie("annee", a.annee, 4, "numeric"), lu("annee"))}${champ("km", "Kilométrage", saisie("km", a.km, 7, "numeric"))}</div>
+          ${champ("type", "Type de voiture", liste("type", TYPES, a.type), lu("type"))}
+          <div class="duo">${champ("boite", "Boîte de vitesses", liste("boite", [["manuelle", "Manuelle"], ["automatique", "Automatique"]], a.boite))}${champ("energie", "Énergie", liste("energie", ENERGIES.map((x) => [x, x]), a.energie), lu("energie"))}</div>
+          ${champ("places", "Nombre de places", liste("places", [2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, n + " places"]), a.places), lu("places"))}
+          <button class="k-btn block">Continuer vers les photos</button>
+        </form></section>`, true);
+      const champs = ["plaque", "modele", "annee", "km", "type", "boite", "energie", "places"];
+      formulaire(champs, () => { champs.forEach((nom) => { a[nom] = $("#" + nom).value; }); });
       return;
     }
 
@@ -2371,7 +2587,7 @@
         <li>${ic("lock")}<span>Caution de ${chf(v.caution)} demandée au locataire pour la durée de la location.</span></li>
         <li>${ic("user")}<span>Âge minimum : ${v.ageMin} ans. ${v.animaux ? "Animaux acceptés." : "Animaux non acceptés."} ${v.etranger ? "Sortie à l'étranger autorisée." : "La voiture reste en Suisse."}</span></li>
       </ul>
-      <p class="k-notice">${ic("info")}<span>La mise en ligne n'est pas encore ouverte aux locataires : ta voiture apparaît dans la recherche sur cet appareil seulement. La vérification du propriétaire (identité, permis de circulation, compte pour les versements) se fera ici avant l'ouverture.</span></p>
+      <p class="k-notice">${ic("info")}<span>La mise en ligne n'est pas encore ouverte aux locataires : ta voiture apparaît dans la recherche sur cet appareil seulement. Ton permis de circulation est à ton nom ; la vérification de ton identité et du compte pour les versements se fera ici avant l'ouverture.</span></p>
       <div id="err"></div>
       <button class="k-btn block" id="publier">${brouillon ? "Publier ma voiture" : "Enregistrer mon annonce"}</button>
     </section>`, true);
@@ -2442,6 +2658,8 @@
       <h1 class="t-1" id="titre" tabindex="-1">Crédits</h1>
       <h2 class="t-3">Lieux</h2>
       <p>La liste des localités et des codes postaux de Suisse vient de ${lien("https://www.geonames.org/", "GeoNames")}, sous licence ${lien("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}. Elle a été regroupée par localité.</p>
+      <h2 class="t-3">Lecture du permis de circulation</h2>
+      <p>Le permis se lit sur ton appareil grâce à ${lien("https://github.com/naptha/tesseract.js", "Tesseract.js")}, sous licence ${lien("https://www.apache.org/licenses/LICENSE-2.0", "Apache 2.0")}.</p>
       <h2 class="t-3">Photos</h2>
       <p>Les photos des voitures viennent de Wikimedia Commons. Elles ont été recadrées.</p>
       <dl class="fiche-liste">${credits.map((c) => `<div><dt>${esc(c.modele)}</dt><dd>${esc(c.auteur)} · ${lien(c.licenceUrl, c.licence)}<br>${lien(c.source, "Voir la photo d'origine")}</dd></div>`).join("")}</dl>
@@ -2489,6 +2707,7 @@
     else if (c[0] === "messages" && c.length === 1) vueMessages();
     else if (c[0] === "messages" && c.length === 2) vueConversation(moi, c[1]);
     else if (c[0] === "ajouter" && c.length === 1) vueAjouter();
+    else if (c[0] === "ajouter" && c.length === 2 && c[1] === "compte") vueAjouterCompte();
     else if (c[0] === "ajouter" && c.length === 2 && c[1] === "voitures") vueMesVoitures();
     else if (c[0] === "ajouter" && c[1] === "voiture" && c[2] && c.length <= 4) vueAnnonce(moi, c[2], c[3]);
     else if (c[0] === "comment" && c.length === 1) vueComment();

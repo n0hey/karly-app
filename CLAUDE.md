@@ -29,6 +29,7 @@ Références : Uber et Bolt pour la simplicité du parcours, GoMore pour la loca
 - **Serveur** : Supabase, projet `karly`, hébergé à Zurich. Il tient les comptes (e-mail, mot de passe, code de confirmation) et le profil (prénom, nom, date de naissance, usage). L'âge minimum est aussi contrôlé par la base. Le site lui parle par `site/js/serveur.js` ; l'adresse et la clé publique sont dans `site/js/config.js`. Aucune clé secrète dans le dépôt. Réglages à faire dans le tableau de bord et état de la base : `docs/serveur.md`.
 - **Connexion** : e-mail et mot de passe, « Mot de passe oublié » par un code à 6 chiffres, « Me déconnecter » et « Supprimer mon compte » dans le profil. Le mot de passe n'est jamais enregistré sur l'appareil. Détail dans `docs/plan-app.md` (2.2 ter).
 - **Bouton qui valide une étape de l'inscription** : une petite voiture bleu nuit le traverse de gauche à droite et laisse une coche verte. Ce n'est pas la mascotte. Jamais sur une erreur, et sans trajet si l'utilisateur a demandé moins de mouvement.
+- **Mise en location** : la première étape est la photo du recto du permis de circulation. Elle est lue sur l'appareil (Tesseract, dans `site/js/vendor/tesseract`, environ 6 Mo chargés à la première lecture) et pré-remplit l'annonce : plaque, marque et modèle, année, places, et parfois l'énergie. Le propriétaire vérifie et corrige à l'étape suivante. La voiture doit être au nom du compte : si le prénom et le nom du compte ne sont pas trouvés sur le permis, la mise en ligne est bloquée. Il faut donc un compte pour commencer. La lecture est dans `site/js/permis.js`, ses tests dans `tests/`.
 - **Carte de voiture** : note et nombre de locations de la voiture, photo de profil et prénom du propriétaire. Dans la maquette, la photo de profil est l'initiale du prénom.
 
 Le contexte produit détaillé est dans [PRODUCT.md](PRODUCT.md).
@@ -108,6 +109,7 @@ Elles viennent des reproches les plus fréquents faits aux apps du marché. Elle
 | `docs/serveur.md` | Le serveur (Supabase) : ce qu'il enregistre, les réglages du tableau de bord, ce qui a été ajouté à la base |
 | `site/` | Maquette web de l'app : recherche, inscription, connexion, réservation, locations, messages, mise en location d'une voiture. Se lance avec la configuration `karly-docs`, à l'adresse `/site/` |
 | `pub/` | Publicité animée de 30 secondes, avec le son. Se lance avec la configuration `karly-docs`, à l'adresse `/pub/` |
+| `tests/` | Tests automatisés : `node --test tests/*.test.js` (Node 18 ou plus ; le test du parcours demande Playwright et Chromium) |
 | `netlify.toml` | Publication sur Netlify : le dossier `site/` est mis en ligne à chaque push sur `main` |
 
 Documentation, messages de commit et textes de l'app sont en français.

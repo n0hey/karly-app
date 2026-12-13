@@ -119,7 +119,7 @@ Une question par écran, avec la progression, l'étape (« Étape 2 sur 5 ») et
 
 Aucun document n'est demandé à l'inscription. Le permis de conduire et la pièce d'identité sont demandés avant la première location, le permis de circulation avant la mise en ligne d'une voiture.
 
-Qui choisit de mettre sa voiture en location (ou « les deux ») arrive directement sur la première étape de la mise en ligne, avec le bouton « Passer cette étape ». S'il passe sans avoir rien écrit, aucune annonce vide n'est gardée.
+Qui choisit de mettre sa voiture en location (ou « les deux ») arrive directement sur la première étape de la mise en ligne, la photo du permis de circulation, avec le bouton « Passer cette étape ». S'il passe sans avoir rien commencé, aucune annonce vide n'est gardée.
 
 À chaque étape validée, une petite voiture bleu nuit traverse le bouton de gauche à droite et laisse une coche verte, puis l'étape suivante s'ouvre. Si la personne a demandé moins de mouvement, la coche s'affiche sans trajet. L'animation ne joue jamais sur une erreur.
 
@@ -210,15 +210,16 @@ Une conversation s'ouvre aussi depuis la fiche voiture (« Poser une question »
   - versement à une date connue.
 - Le bouton : « Mettre ma voiture en ligne ».
 
-**A2. Mise en ligne.** Des étapes courtes, enregistrées au fur et à mesure pour pouvoir reprendre plus tard :
-1. La plaque et le modèle (remplis automatiquement si possible), l'année et le kilométrage.
+**A2. Mise en ligne.** Des étapes courtes, enregistrées au fur et à mesure pour pouvoir reprendre plus tard. Il faut être connecté : le permis de circulation est comparé au nom du compte.
+0. **Le permis de circulation.** Une photo du recto, lue sur l'appareil (la photo n'est envoyée nulle part). Elle remplit l'étape suivante : plaque, marque et modèle, année de 1re mise en circulation, nombre de places, et l'énergie ou « utilitaire » quand le permis les porte. Le détenteur inscrit sur le permis doit être le titulaire du compte (prénom et nom) ; sinon, la mise en ligne est bloquée et l'écran propose de reprendre la photo ou de corriger son nom dans le profil. Si la lecture ne démarre pas (hors ligne à la première utilisation), la photo est gardée et on peut réessayer.
+1. La plaque et le modèle, l'année et le kilométrage. Les champs lus sur le permis portent « Lu sur ton permis : vérifie » et restent modifiables ; une nouvelle photo n'écrase pas ce que le propriétaire a corrigé.
 2. Les photos guidées : extérieur, intérieur, coffre.
 3. Le lieu de stationnement et les instructions. L'adresse reste cachée jusqu'à la confirmation.
 4. Le mode de remise des clés.
 5. Le prix : un prix suggéré, modifiable, avec à côté le gain net.
 6. Le mode de réservation (immédiate ou sur demande), le délai de prévenance, la durée minimum et maximum.
 7. Les règles : âge minimum, kilomètres inclus, animaux, étranger.
-8. La vérification du propriétaire : identité, permis de circulation, IBAN. Pour une entreprise : raison sociale, numéro IDE, TVA.
+8. La vérification du propriétaire : identité et IBAN (le permis de circulation est déjà vu à l'étape 0). Pour une entreprise : raison sociale, numéro IDE, TVA.
 9. L'aperçu de l'annonce telle que les locataires la verront, puis « Publier ma voiture ».
 
 **A3. Après la première voiture : l'onglet devient un tableau de bord**, avec quatre sections :
