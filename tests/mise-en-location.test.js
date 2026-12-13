@@ -115,23 +115,25 @@ test("le permis au nom du compte remplit l'annonce, et tout reste modifiable", a
   const { ctx, page, erreurs } = await ouvrir();
   await commencer(page);
   await photographier(page, images.lea);
-  assert.match(await texte(page, "#lecture"), /Le permis est à ton nom\. Lu sur la photo : VD 482117 · Volkswagen Golf 1\.5 TSI · 2019 · 5 places · Essence\./);
+  assert.match(await texte(page, "#lecture"), /Le permis est à ton nom\. Lu sur la photo : VD 482117 · VW Golf 1\.5 TSI · 2019 · 5 places · Essence\./);
   await page.click("#continuer");
   await page.waitForSelector("#plaque");
-  const valeurs = await page.evaluate(() => Object.fromEntries(["plaque", "modele", "annee", "km", "boite", "energie", "places"].map((n) => [n, document.getElementById(n).value])));
-  assert.deepEqual(valeurs, { plaque: "VD 482117", modele: "Volkswagen Golf 1.5 TSI", annee: "2019", km: "", boite: "", energie: "Essence", places: "5" });
+  const valeurs = await page.evaluate(() => Object.fromEntries(["plaque", "marque", "modele", "annee", "km", "boite", "energie", "places"].map((n) => [n, document.getElementById(n).value])));
+  /* La marque est celle de la liste ; le reste du modèle lu passe en saisie libre. */
+  assert.deepEqual(valeurs, { plaque: "VD 482117", marque: "VW", modele: "Golf 1.5 TSI", annee: "2019", km: "", boite: "", energie: "Essence", places: "5" });
   assert.match(await texte(page, "#c-modele"), /Lu sur ton permis : vérifie\./);
+  assert.match(await texte(page, "#c-marque"), /Lu sur ton permis : vérifie\./);
   /* Le propriétaire corrige le modèle : la mention disparaît, et une nouvelle lecture ne l'écrase pas. */
-  await page.fill("#modele", "VW Golf Variant");
+  await page.fill("#modele", "Golf Variant");
   await page.goBack();
   await page.waitForSelector("#lecture .k-notice.ok");
   await photographier(page, images.lea);
   await page.click("#continuer");
   await page.waitForSelector("#plaque");
-  assert.equal(await page.inputValue("#modele"), "VW Golf Variant");
+  assert.equal(await page.inputValue("#modele"), "Golf Variant");
   assert.doesNotMatch(await texte(page, "#c-modele"), /Lu sur ton permis/);
   /* Les champs que le permis ne porte pas restent à remplir. */
-  await page.click("text=Continuer vers les photos");
+  await page.click("text=Continuer vers les détails");
   assert.match(await texte(page, "#e-km"), /kilométrage/);
   assert.deepEqual(erreurs, []);
   await ctx.close();
@@ -177,8 +179,7 @@ test("phase de test : sans photo du permis, on remplit l'annonce à la main", as
   await page.waitForSelector("#plaque");
   assert.match(page.url(), /\/voiture$/);
   /* La plaque est facultative, le reste est demandé. */
-  await page.fill("#modele", "Fiat Panda");
-  await page.click("text=Continuer vers les photos");
+  await page.click("text=Continuer vers les détails");
   assert.equal(await texte(page, "#e-plaque"), "");
   assert.match(await texte(page, "#e-annee"), /année/);
   assert.deepEqual(erreurs, []);
@@ -193,16 +194,18 @@ test("phase de test : un permis au nom d'un autre est signalé sans bloquer, et 
   assert.equal(await page.isVisible("#continuer"), true);
   await page.click("#continuer");
   await page.waitForSelector("#plaque");
-  assert.equal(await page.inputValue("#modele"), "Volkswagen Golf 1.5 TSI");
+  assert.equal(await page.inputValue("#marque"), "VW");
+  assert.equal(await page.inputValue("#modele"), "Golf 1.5 TSI");
   assert.deepEqual(erreurs, []);
   await ctx.close();
 });
 
 test("le bouton de l'en-tête devient « Mes voitures » dès qu'une voiture est en ligne", async () => {
   const voiture = (statut, synchro) => ({ id: "m" + statut, statut, creeLe: "2026-12-01T10:00:00.000Z", synchroLe: synchro ? "2026-12-01T10:00:00.000Z" : undefined,
-    permis: null, lu: {}, plaque: "", modele: "Fiat Panda", annee: "2015", km: "80000", type: "citadine", boite: "manuelle", energie: "Essence", places: "4",
-    photos: {}, photosServeur: { 0: true }, ville: "lausanne", villeNom: "Lausanne", quartier: "Flon", instructions: "", cles: "main", prix: "50",
-    mode: "immediate", delai: "", kmJour: "100", ageMin: "21", animaux: false, etranger: false });
+    permis: null, lu: {}, plaque: "", appartient: "particulier", precision: "", marque: "Fiat", modele: "Panda", libre: false,
+    annee: "2015", km: "80000", type: "citadine", boite: "manuelle", energie: "Essence", places: "4", pneus: "ete", equipements: [], description: "",
+    photos: { 0: "2026-12-01T10:00:00.000Z" }, lieu: { nom: "Lausanne", canton: "VD", npa: "1003", lat: 46.52, lon: 6.63 }, adresse: "Rue du Lac 12",
+    quartier: "Flon", instructions: "", cles: "main", prix: "50", mode: "immediate", delai: "", kmJour: "100", ageMin: "21", animaux: false, etranger: false });
   for (const [voitures, libelle, lien] of [
     [[], "Louer ma voiture", /#\/ajouter$/],
     [[voiture("brouillon", false)], "Louer ma voiture", /#\/ajouter$/],
@@ -228,6 +231,11 @@ test("phase de test : écrire au propriétaire d'une voiture de membre, lire sa 
   await page.waitForSelector("#barre a.k-btn");
   assert.match(await texte(page, "main"), /Phase de test : les demandes sont acceptées d'office/);
   assert.equal(await texte(page, "#barre a.k-btn"), "Réserver cette voiture");
+  /* La fiche montre ce que le propriétaire a décrit, et les photos viennent du serveur. */
+  assert.match(await texte(page, "main"), /Pneus hiver/);
+  assert.match(await texte(page, "main"), /Climatisation/);
+  assert.match(await texte(page, "main"), /Propre et économique\./);
+  assert.equal(await page.locator(".galerie img[src^='data:image']").count(), 2);
 
   /* Premier message : la conversation se crée. Hors ligne, le texte reste dans le champ. */
   await page.click("text=Poser une question");

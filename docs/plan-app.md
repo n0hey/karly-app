@@ -214,15 +214,26 @@ Dans la maquette, les messages à propos d'une voiture mise en ligne par un memb
 
 **A2. Mise en ligne.** Des étapes courtes, enregistrées au fur et à mesure pour pouvoir reprendre plus tard. Il faut être connecté : le permis de circulation est comparé au nom du compte.
 0. **Le permis de circulation.** Une photo du recto, lue sur l'appareil (la photo n'est envoyée nulle part). Elle remplit l'étape suivante : plaque, marque et modèle, année de 1re mise en circulation, nombre de places, et l'énergie ou « utilitaire » quand le permis les porte. Le détenteur inscrit sur le permis doit être le titulaire du compte (prénom et nom) ; sinon, la mise en ligne est bloquée et l'écran propose de reprendre la photo ou de corriger son nom dans le profil. Pendant la phase de test, cette étape est facultative : un permis à un autre nom est seulement signalé, et tout peut se remplir à la main. Si la lecture ne démarre pas (hors ligne à la première utilisation), la photo est gardée et on peut réessayer.
-1. La plaque et le modèle, l'année et le kilométrage. Les champs lus sur le permis portent « Lu sur ton permis : vérifie » et restent modifiables ; une nouvelle photo n'écrase pas ce que le propriétaire a corrigé.
-2. Les photos guidées : extérieur, intérieur, coffre.
-3. Le lieu de stationnement et les instructions. L'adresse reste cachée jusqu'à la confirmation.
-4. Le mode de remise des clés.
-5. Le prix : un prix suggéré, modifiable, avec à côté le gain net.
-6. Le mode de réservation (immédiate ou sur demande), le délai de prévenance, la durée minimum et maximum.
-7. Les règles : âge minimum, kilomètres inclus, animaux, étranger.
-8. La vérification du propriétaire : identité et IBAN (le permis de circulation est déjà vu à l'étape 0). Pour une entreprise : raison sociale, numéro IDE, TVA.
-9. L'aperçu de l'annonce telle que les locataires la verront, puis « Publier ma voiture ».
+1. La voiture :
+   - d'abord, à qui elle appartient : un particulier, une entreprise, ou autre (à préciser) ;
+   - la marque, puis le modèle, choisis dans une liste qui se resserre à chaque lettre écrite (« T » montre Tesla et Toyota ; Tesla ouvre Model 3, Model 3 Long Range, Model 3 Performance…) ;
+   - « Je ne trouve pas ma voiture » : la marque et le modèle s'écrivent alors à la main ;
+   - l'année de première immatriculation, écrite ou choisie dans la liste, et le kilométrage ;
+   - le type, la boîte de vitesses, l'énergie, le nombre de places ;
+   - la plaque, qui n'apparaît pas sur l'annonce.
+   Les champs lus sur le permis portent « Lu sur ton permis : vérifie » et restent modifiables ; une nouvelle photo n'écrase pas ce que le propriétaire a corrigé. La marque et le modèle lus passent en saisie libre.
+2. Les détails :
+   - les pneus montés : été, toutes saisons, hiver, hiver cloutés ;
+   - les équipements, à cocher, rien n'étant coché d'avance : sécurité et assistance (régulateur de vitesse, quatre roues motrices, capteurs de stationnement, caméra de recul, crochet d'attelage, chaînes à neige), confort (climatisation, sièges chauffants, compatible siège enfant), multimédia (Apple CarPlay, Android Auto, Bluetooth, prise USB, prise AUX, navigation GPS) ;
+   - une description libre, facultative.
+3. Les photos : une photo principale, celle que montre la recherche, puis jusqu'à sept autres. N'importe laquelle peut devenir la principale.
+4. Le lieu : n'importe quelle localité de Suisse (ville, village ou code postal), la rue et le numéro, un quartier facultatif, les instructions. L'adresse reste cachée jusqu'à la confirmation.
+5. Le mode de remise des clés.
+6. Le prix : un prix suggéré, modifiable, avec à côté le gain net.
+7. Le mode de réservation (immédiate ou sur demande), le délai de prévenance, la durée minimum et maximum.
+8. Les règles : âge minimum du conducteur (de 18 à 25 ans), kilomètres inclus par jour (dès 50 km, ou illimités), animaux, étranger.
+9. La vérification du propriétaire : identité et IBAN (le permis de circulation est déjà vu à l'étape 0). Pour une entreprise : raison sociale, numéro IDE, TVA.
+10. L'aperçu de l'annonce telle que les locataires la verront, puis « Publier ma voiture ».
 
 **A3. Après la première voiture : l'onglet devient un tableau de bord**, avec quatre sections :
 - **Demandes et aujourd'hui** :

@@ -6,8 +6,10 @@
   const MOI = { id: "essai", email: "lea@exemple.ch", prenom: "Léa", nom: "Rochat", naissance: "1990-05-01", usage: "les_deux" };
   const PAUL = "paul";
   const voitures = [{ id: "mpaul", proprietaire: PAUL, prenom: "Paul", statut: "en_ligne", modele: "Peugeot 208 de Paul", annee: 2019, km: 50000, type: "citadine",
-    boite: "manuelle", energie: "Essence", places: 5, ville: "lausanne", quartier: "Ouchy", cles: "main", prix_jour: 6000, mode: "demande", delai_h: 12,
-    age_min: 21, animaux: false, etranger: false, photo_interieur: false, photo_coffre: false, km_jour: 150, maj_le: "2026-12-01T10:00:00.000Z" }];
+    boite: "manuelle", energie: "Essence", places: 5, ville: "Lausanne", npa: "1006", lat: 46.508, lon: 6.627, quartier: "Ouchy", cles: "main",
+    prix_jour: 6000, mode: "demande", delai_h: 12, age_min: 21, animaux: false, etranger: false, km_jour: 150, marque: "Peugeot", nom_modele: "208",
+    appartient: "particulier", pneus: "hiver", equipements: ["clim", "bluetooth"], description: "Propre et économique.", photos: [1, 2],
+    cree_le: "2026-12-01T10:00:00.000Z", maj_le: "2026-12-01T10:00:00.000Z" }];
   const conversations = [], messages = [], reservations = [];
   let numero = 0;
   const f = {

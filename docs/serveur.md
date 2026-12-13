@@ -9,7 +9,7 @@ Karly utilise Supabase : le projet `karly`, hébergé à Zurich (région `eu-cen
 | Le compte : e-mail, mot de passe, confirmation de l'e-mail | L'annonce tant qu'elle n'est pas publiée (brouillon) |
 | Le profil : prénom (public), nom, date de naissance et usage (privés) | La photo du permis de circulation et ce qui y a été lu |
 | Les voitures publiées et leurs photos (dossier de stockage `voitures`, public) | Les photos d'état des lieux |
-| La plaque et les instructions d'accès (`voitures_privees`, visibles du seul propriétaire) | Le moyen de paiement choisi |
+| La plaque, la rue et le numéro, les instructions d'accès (`voitures_privees`, visibles du seul propriétaire) | Le moyen de paiement choisi |
 | Les réservations entre membres, leur suivi (départ, retour, annulation) | Les voitures d'exemple de `donnees/voitures.json`, leurs locations et leurs messages |
 | Les conversations et les messages entre membres | |
 
@@ -28,7 +28,8 @@ Avant l'ouverture, passer `phaseTest` à `false` et revoir la fonction `reserver
 
 Ce que l'app fait avec le serveur pendant la phase de test :
 
-- **Publier une voiture** envoie l'annonce dans `voitures`, la plaque et les instructions dans `voitures_privees`, et jusqu'à trois photos dans `voitures/{membre}/{voiture}/{0,1,2}.jpg`. Mettre en pause, remettre en ligne et supprimer passent aussi par le serveur.
+- **Publier une voiture** envoie l'annonce dans `voitures` (avec la localité et ses coordonnées, les pneus, les équipements, la description), la plaque, la rue et le numéro et les instructions dans `voitures_privees`, et ses photos dans `voitures/{membre}/{voiture}/{0 à 7}.jpg` (0 est la photo principale). Une photo retirée de l'annonce est effacée du serveur à l'enregistrement suivant. Mettre en pause, remettre en ligne et supprimer passent aussi par le serveur.
+- **Sur un autre appareil**, les voitures publiées du membre apparaissent dans « Mes voitures » et leurs photos y sont copiées : l'annonce s'y modifie comme sur l'appareil d'origine.
 - **La recherche** montre les voitures d'exemple et celles des membres. Une recherche restée ouverte se met à jour toutes les 30 secondes ; la fiche d'une voiture de membre est relue à chaque ouverture.
 - **Réserver** une voiture de membre appelle `reserver`. Deux réservations qui se chevauchent sont refusées par la base (contrainte `reservations_sans_chevauchement`) ; la fiche affiche « Déjà réservée à ces dates ».
 - **Le suivi** (état des lieux de départ et de retour, annulation) passe par `suivre_reservation`. Le locataire fait avancer sa location ; le propriétaire ne peut que l'annuler tant qu'elle n'a pas commencé. Les écrans Locations, la fiche d'une location et Mes voitures se relisent toutes les 15 secondes.
@@ -118,5 +119,6 @@ Migrations appliquées le 13 décembre 2026, copiées dans `supabase/migrations/
 
 - `20261213_phase_de_test_partage.sql` : la colonne `voitures.km_jour` ; la table `reservations` (lisible par le locataire et le propriétaire seulement, sans chevauchement possible pour une même voiture) ; les fonctions `reserver`, `suivre_reservation`, `creneaux_pris` (les dates prises d'une voiture, sans dire par qui) et `ouvrir_conversation`.
 - `20261213_voitures_privees.sql` : la table `voitures_privees` (plaque et instructions d'accès), lisible et modifiable par le seul propriétaire.
+- `20261213_annonce_detaillee.sql` : l'annonce détaillée de la mise en ligne en sept étapes. Marque et modèle séparés (`modele` garde le nom affiché), à qui appartient la voiture, pneus, équipements, description, numéros des photos (`photos`, de 1 à 7), localité libre avec son NPA et ses coordonnées, énergie « Hybride rechargeable ». Dans `voitures_privees` : la rue et le numéro, et la précision sur le propriétaire quand il est « Autre ». Les colonnes `photo_interieur` et `photo_coffre` sont retirées.
 
 Les fonctions sont en `security definer` : elles vérifient elles-mêmes qui appelle. L'outil de conseil de Supabase les signale pour cette raison ; c'est voulu.

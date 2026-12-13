@@ -71,6 +71,19 @@
     return transaction("readonly", (m) => m.getAll(plage)).then((liste) => liste || []);
   }
 
+  /* Échange deux photos en une seule opération : tout réussit, ou rien ne change.
+     Si l'une des deux manque, l'autre prend simplement sa place. */
+  function echangerPhotos(cleA, cleB) {
+    return transaction("readwrite", (m) => {
+      const a = m.get(cleA), b = m.get(cleB);
+      b.onsuccess = () => {
+        const x = a.result, y = b.result;
+        if (x) m.put({ cle: cleB, blob: x.blob, date: x.date }); else m.delete(cleB);
+        if (y) m.put({ cle: cleA, blob: y.blob, date: y.date }); else m.delete(cleA);
+      };
+    });
+  }
+
   function supprimerPhotos(prefixe) {
     const plage = root.IDBKeyRange.bound(prefixe, prefixe + "￿");
     return transaction("readwrite", (m) => m.delete(plage));
@@ -82,5 +95,5 @@
     return transaction("readwrite", (m) => m.clear()).catch(() => undefined);
   }
 
-  root.KarlyStockage = { lire, ecrire, mettrePhoto, lirePhotos, supprimerPhotos, toutEffacer };
+  root.KarlyStockage = { lire, ecrire, mettrePhoto, lirePhotos, echangerPhotos, supprimerPhotos, toutEffacer };
 })(window);

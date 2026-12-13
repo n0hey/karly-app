@@ -143,17 +143,18 @@
     return partageesEnCours;
   }
   /* Une voiture d'un membre, sous la forme d'une voiture du catalogue. */
-  function ligneVersVoiture(l, d) {
-    const ville = d.villes.find((x) => x.id === l.ville) || d.villes[0];
+  function ligneVersVoiture(l) {
     const moi = !!(etat.compte && etat.compte.id === l.proprietaire);
     return {
       id: l.id, partagee: true, aMoi: moi, proprietaireId: l.proprietaire, prenom: moi ? etat.compte.prenom : l.prenom || "",
       modele: l.modele, annee: l.annee, type: l.type, forme: l.type === "utilitaire" ? "fourgon" : "voiture", couleur: "",
-      ville: ville.id, villeNom: ville.nom, quartier: l.quartier, lat: ville.lat, lon: ville.lon,
+      ville: "", villeNom: l.ville, quartier: l.quartier, lat: l.lat, lon: l.lon,
       prixJour: l.prix_jour, caution: CAUTIONS[l.type] || CAUTIONS.citadine, places: l.places, boite: l.boite, energie: l.energie,
-      mode: l.mode, delaiReponseH: l.delai_h, proprietaire: "particulier", cles: l.cles, ageMin: l.age_min, animaux: !!l.animaux, etranger: !!l.etranger,
+      mode: l.mode, delaiReponseH: l.delai_h, cles: l.cles, ageMin: l.age_min, animaux: !!l.animaux, etranger: !!l.etranger,
+      proprietaire: l.appartient === "entreprise" ? "professionnel" : l.appartient === "autre" ? "autre" : "particulier",
       kmParJour: l.km_jour == null ? "illimite" : l.km_jour, note: null, locations: 0,
-      photos: [true, !!l.photo_interieur, !!l.photo_coffre], version: l.maj_le || "",
+      pneus: l.pneus || "", equipements: Array.isArray(l.equipements) ? l.equipements : [], description: l.description || "",
+      photos: Array.isArray(l.photos) ? l.photos : [], version: l.maj_le || "",
     };
   }
   function photoPartagee(v, k) { return K.pret() ? K.photoVoiture(v.proprietaireId, v.id, k, v.version) : ""; }
@@ -236,6 +237,19 @@
     return court ? `${prix.kmInclus} km inclus, puis ${chf(prix.prixKmSupplementaire)} par km`
       : `<b>${prix.kmInclus} km inclus</b>, puis ${chf(prix.prixKmSupplementaire)} par kilomètre en plus.`;
   }
+  /* La localité d'une voiture : celle d'une annonce de cet appareil est écrite dessus, celle du catalogue se lit dans la liste des villes. */
+  function villeDe(d, v) {
+    if (v.villeNom) return v.villeNom;
+    const x = d.villes.find((y) => y.id === v.ville);
+    return x ? x.nom : "";
+  }
+  /* « Flon, Lausanne », ou « Gimel » quand aucun quartier n'est précisé. */
+  function ouEst(v, ville) {
+    const q = String(v.quartier || "").trim(), n = String(ville != null ? ville : v.villeNom || "").trim();
+    return q && n && q !== n ? q + ", " + n : q || n;
+  }
+  /* « Professionnel », « Particulier », ou rien quand la voiture n'appartient ni à l'un ni à l'autre. */
+  function typeProprietaire(v) { return v.proprietaire === "professionnel" ? "Professionnel" : v.proprietaire === "autre" ? "" : "Particulier"; }
   /* Le contenu d'une carte de voiture, dans la recherche comme dans l'aperçu d'une annonce. */
   function corpsCarte(v, lieu, prix, sousPrix, badge) {
     return `${visuel(v, "pic", "carte")}
@@ -473,14 +487,28 @@
     return rep;
   }
   /* Une voiture du membre publiée depuis un autre appareil devient une annonce de cet appareil. */
-  function annonceDepuisServeur(l, d) {
-    const ville = d && d.villes.find((x) => x.id === l.ville);
-    return { id: l.id, statut: l.statut, creeLe: l.maj_le, synchroLe: l.maj_le, permis: null, lu: {}, prixPropose: true,
-      plaque: l.plaque || "", modele: l.modele, annee: String(l.annee), km: String(l.km), type: l.type, boite: l.boite, energie: l.energie,
-      places: String(l.places), photos: {}, photosServeur: [true, !!l.photo_interieur, !!l.photo_coffre],
-      ville: l.ville, villeNom: ville ? ville.nom : "", quartier: l.quartier, instructions: l.instructions || "", cles: l.cles,
+  function annonceDepuisServeur(l) {
+    return { id: l.id, statut: l.statut, creeLe: l.cree_le || l.maj_le, synchroLe: l.maj_le, permis: null, lu: {}, prixPropose: true, plaque: l.plaque || "",
+      appartient: l.appartient || "particulier", precision: l.precision || "", marque: l.marque || "", modele: l.nom_modele || "", libre: true,
+      annee: String(l.annee), km: String(l.km), type: l.type, boite: l.boite, energie: l.energie, places: String(l.places),
+      pneus: l.pneus || "", equipements: Array.isArray(l.equipements) ? l.equipements.slice() : [], description: l.description || "", photos: {},
+      lieu: l.lat == null ? null : { nom: l.ville, canton: "", npa: l.npa || "", lat: l.lat, lon: l.lon },
+      adresse: l.adresse || "", quartier: l.quartier === l.ville ? "" : l.quartier, instructions: l.instructions || "", cles: l.cles,
       prix: String(l.prix_jour / 100), mode: l.mode, delai: l.mode === "demande" ? String(l.delai_h) : "",
       kmJour: l.km_jour == null ? "illimite" : String(l.km_jour), ageMin: String(l.age_min), animaux: !!l.animaux, etranger: !!l.etranger };
+  }
+  /* Les photos d'une voiture publiée depuis un autre appareil sont copiées sur celui-ci : l'annonce s'y modifie comme les autres.
+     Une photo qui ne se télécharge pas (hors ligne) sera reprise à la prochaine synchronisation. */
+  async function rapatrierPhotos(a, l) {
+    for (const k of [0].concat(Array.isArray(l.photos) ? l.photos : [])) {
+      if (a.photos[k]) continue;
+      try {
+        const r = await fetch(K.photoVoiture(l.proprietaire, l.id, k, l.maj_le));
+        if (!r.ok) continue;
+        await S.mettrePhoto("voiture|" + a.id + "|" + k, await r.blob(), l.maj_le);
+        a.photos[k] = l.maj_le;
+      } catch (e) { /* réessayé plus tard */ }
+    }
   }
   /* Met l'appareil à jour avec le serveur : locations, réservations de mes voitures, mes voitures, conversations.
      Ne rejette jamais. Renvoie true si quelque chose a changé. */
@@ -512,13 +540,13 @@
         });
       }
       if (!mes.erreur) {
-        let d = null;
-        try { d = await charger(); } catch (e) { d = null; }
-        mes.voitures.forEach((l) => {
-          const a = annonce(l.id);
-          if (!a) etat.voitures.push(annonceDepuisServeur(l, d));
+        for (const l of mes.voitures) {
+          let a = annonce(l.id);
+          if (!a) { a = annonceDepuisServeur(l); etat.voitures.push(a); }
           else if (a.synchroLe && a.statut !== l.statut) a.statut = l.statut;
-        });
+          /* Une annonce venue du serveur dont la photo principale manque encore sur cet appareil. */
+          if (a.synchroLe === l.maj_le && !a.photos[0]) await rapatrierPhotos(a, l);
+        }
       }
       if (!conv.erreur) etat.conversationsServeur = conv.conversations;
       const change = JSON.stringify([etat.reservations, etat.reservationsProprio, etat.voitures, etat.conversationsServeur]) !== avant;
@@ -603,7 +631,7 @@
           <div class="combo">
             <input id="lieu" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lieux" aria-describedby="e-lieu"
               autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" maxlength="60" placeholder="Ville, village ou code postal" value="${esc(nomLieu())}">
-            <ul id="lieux" role="listbox" aria-label="Lieux proposés" hidden></ul>
+            <ul class="propositions" id="lieux" role="listbox" aria-label="Lieux proposés" hidden></ul>
           </div>
           <span id="e-lieu"></span>
           <button type="button" class="k-link moi" id="moi">${ic("pin")}Autour de moi</button>
@@ -831,21 +859,21 @@
     if (moi !== jeton) return;
     if (!v) { vueIntrouvable("Cette voiture n'est plus proposée."); return; }
     const r = recherche();
-    const ville = d.villes.find((x) => x.id === v.ville);
+    const ou = esc(ouEst(v, villeDe(d, v)));
     const B = P.BAREME;
     const kmJour = P.kmParJour(v);
     const prenom = prenomProprietaire(v);
+    const type = typeProprietaire(v);
 
     afficher(`<section class="page fiche">
       ${retour("#/", "Retour aux voitures")}
       ${visuel(v, "hero", "hero", "Photo de la voiture : " + v.modele)}
-      ${v.partagee ? (v.photos[1] || v.photos[2] ? `<ul class="galerie">${[1, 2].filter((k) => v.photos[k]).map((k) => `<li><img class="photo" src="${esc(photoPartagee(v, k))}" data-absente="retirer" alt="${k === 1 ? "Intérieur" : "Coffre"}" width="600" height="400" loading="lazy"></li>`).join("")}</ul>` : "")
-        : v.aMoi ? `<ul class="galerie">${[1, 2].map((k) => `<li><img class="photo" data-photo="voiture|${esc(v.id)}|${k}" data-absente="retirer" alt="${k === 1 ? "Intérieur" : "Coffre"}" width="600" height="400"></li>`).join("")}</ul>` : ""}
+      ${v.aMoi || v.partagee ? galerieVoiture(v) : ""}
       <h1 class="t-1" id="titre" tabindex="-1">${esc(v.modele)} <span class="an">${v.annee}</span></h1>
-      <p class="muted">${esc(v.quartier)}, ${esc(ville ? ville.nom : "")}${v.aMoi ? "" : " · à " + fmtDistance(distance(origine(d), v))}</p>
+      <p class="muted">${ou}${v.aMoi ? "" : " · à " + fmtDistance(distance(origine(d), v))}</p>
       <div class="rang">${badgeMode(v, true)}${noteVoiture(v)}</div>
       ${TEST && v.mode !== "immediate" ? `<p class="muted small">Phase de test : les demandes sont acceptées d'office, la réservation se fait donc tout de suite.</p>` : ""}
-      <div class="rang"><span class="k-chip">${v.places} places</span><span class="k-chip">Boîte ${esc(v.boite)}</span><span class="k-chip">${esc(v.energie)}</span></div>
+      <div class="rang"><span class="k-chip">${v.places} places</span><span class="k-chip">Boîte ${esc(v.boite)}</span><span class="k-chip">${esc(v.energie)}</span>${pneusVoiture(v)}</div>
 
       <div class="k-card k-total">
         <h2 class="t-4">Tes dates</h2>
@@ -863,15 +891,17 @@
         <li>${ic("lock")}<span><b>Caution de ${chf(v.caution)}</b>, bloquée au départ et rendue automatiquement ${B.liberationCautionJours} jours après le retour.</span></li>
       </ul>
 
+      ${blocEquipements(v)}
+
       <h2 class="t-3">Où récupérer la voiture</h2>
       <ul class="points">
-        <li>${ic("pin")}<span><b>${esc(v.quartier)}, ${esc(ville ? ville.nom : "")}</b>. L'adresse exacte est donnée après la confirmation.</span></li>
+        <li>${ic("pin")}<span><b>${ou}</b>. L'adresse exacte est donnée après la confirmation.</span></li>
         <li>${ic("key")}<span><b>${esc(CLES[v.cles] || CLES.main)}</b></span></li>
       </ul>
 
       <h2 class="t-3">Le propriétaire</h2>
       <div class="hote grand">${avatar(v)}<span><b>${prenom ? esc(prenom) : "Propriétaire"}</b>
-        <span class="muted small">${v.proprietaire === "professionnel" ? "Professionnel" : "Particulier"}. ${v.mode === "demande" ? `Répond aux demandes sous ${v.delaiReponseH} h.` : "Accepte les réservations immédiates."}</span></span></div>
+        <span class="muted small">${type ? type + ". " : ""}${v.mode === "demande" ? `Répond aux demandes sous ${v.delaiReponseH} h.` : "Accepte les réservations immédiates."}</span></span></div>
       ${v.aMoi ? "" : `<a class="k-btn quiet debut" href="#/messages/v-${esc(v.id)}">${ic("chat")}Poser une question</a>`}
 
       <h2 class="t-3">Les règles</h2>
@@ -1031,7 +1061,7 @@
     const p = prix();
     /* Phase de test : une demande est acceptée d'office, la réservation se fait donc tout de suite. */
     const immediat = v.mode === "immediate" || TEST;
-    const ville = d.villes.find((x) => x.id === v.ville);
+    const ville = villeDe(d, v);
     afficher(`<section class="page etroit">${tete}
       <h1 class="t-1" id="titre" tabindex="-1">Vérifie avant de ${immediat ? "payer" : "demander"}</h1>
       <div class="k-card k-total"><h2 class="t-4">Prix total</h2>${lignesPrix(p)}</div>
@@ -1039,7 +1069,7 @@
         <li>${ic("lock")}<span><b>Caution de ${chf(p.caution)}</b>, à part du total. Bloquée au départ, le ${esc(jour(r.debut))}. Rendue automatiquement le ${esc(jour(p.liberationCaution))}.</span></li>
         <li>${ic("shield")}<span><b>${esc(B.protections[b.protection].nom)}</b> : ${p.franchise ? "franchise de " + chf(p.franchise) : "aucune franchise à ta charge"}.</span></li>
         <li>${ic("road")}<span>${phraseKm(p)}</span></li>
-        <li>${ic("pin")}<span><b>${esc(v.quartier)}, ${esc(ville ? ville.nom : "")}</b> · ${esc(CLES[v.cles] || CLES.main)}.</span></li>
+        <li>${ic("pin")}<span><b>${esc(ouEst(v, ville))}</b> · ${esc(CLES[v.cles] || CLES.main)}.</span></li>
         <li>${ic("clock")}<span>Annulation gratuite jusqu'à ${B.annulationGratuiteHeures} h avant le départ. Ensuite, la première journée (${chf(p.premierJour)}) reste due.</span></li>
         <li>${ic("card")}<span>Paiement par <b>${esc(PAIEMENTS[etat.paiement] || "")}</b>. <a href="#/profil">Changer</a></span></li>
       </ul>
@@ -1059,7 +1089,7 @@
       const debut = new Date(r.debut);
       const res = {
         id: "r" + maintenant.toString(36) + Math.random().toString(36).slice(2, 6),
-        voiture: Object.assign({}, v, { villeNom: ville ? ville.nom : "" }),
+        voiture: Object.assign({}, v, { villeNom: ville }),
         debut: debut.toISOString(), fin: new Date(r.fin).toISOString(),
         options: { protection: b.protection, conducteur: b.conducteur },
         prix: prix(), paiement: etat.paiement,
@@ -1601,7 +1631,7 @@
       <dl class="fiche-liste">
         <div><dt>Départ</dt><dd>${esc(quand(r.debut))}</dd></div>
         <div><dt>Retour</dt><dd>${esc(quand(r.fin))}</dd></div>
-        <div><dt>Lieu</dt><dd>${esc(v.quartier)}, ${esc(v.villeNom)}<br><a href="${esc(gps)}" target="_blank" rel="noopener">Ouvrir la carte</a></dd></div>
+        <div><dt>Lieu</dt><dd>${esc(ouEst(v))}<br><a href="${esc(gps)}" target="_blank" rel="noopener">Ouvrir la carte</a></dd></div>
         <div><dt>Clés</dt><dd>${esc(CLES[v.cles] || CLES.main)}</dd></div>
         <div><dt>Kilomètres</dt><dd>${phraseKm(p, true)}${dep ? "<br>Compteur au départ : " + fmtKm(dep.km) : ""}${ret ? "<br>Compteur au retour : " + fmtKm(ret.km) + "<br>Parcourus : " + fmtKm(ret.km - dep.km) : ""}</dd></div>
         ${dep ? `<div><dt>${carburant}</dt><dd>Au départ : ${esc(dep.carburant)}${ret ? "<br>Au retour : " + esc(ret.carburant) : "<br>Attendu au retour : " + esc(dep.carburant)}</dd></div>` : ""}
@@ -2124,8 +2154,7 @@
         return;
       }
       if (v && !v.aMoi && !v.partagee) {
-        const ville = d.villes.find((x) => x.id === v.ville);
-        voiture = Object.assign({}, v, { villeNom: ville ? ville.nom : "" });
+        voiture = Object.assign({}, v, { villeNom: villeDe(d, v) });
       }
     }
     if (!voiture) { vueIntrouvable("Cette conversation n'existe pas sur cet appareil."); return; }
@@ -2139,7 +2168,7 @@
     afficher(`<section class="page etroit">
       ${retour("#/messages", "Tous les messages")}
       <div class="tete-loc">${visuel(voiture, "pic")}<div><h1 class="t-1" id="titre" tabindex="-1">${esc(voiture.modele)}</h1>
-        <p class="muted small">${voiture.proprietaire === "professionnel" ? "Propriétaire professionnel" : "Propriétaire particulier"} · ${esc(voiture.quartier)}${voiture.villeNom ? ", " + esc(voiture.villeNom) : ""}</p></div></div>
+        <p class="muted small">Propriétaire${typeProprietaire(voiture) ? " " + typeProprietaire(voiture).toLowerCase() : ""} · ${esc(ouEst(voiture))}</p></div></div>
       ${lien}
       <div id="fil" aria-live="polite">${fil(c ? c.messages : [])}</div>
       <form id="f-msg" novalidate>
@@ -2370,26 +2399,58 @@
   }
 
   /* ================= AJOUTER : louer sa voiture ================= */
-  const ETAPES_ANNONCE = [["permis", "Permis"], ["voiture", "Voiture"], ["photos", "Photos"], ["lieu", "Lieu"], ["prix", "Prix"], ["apercu", "Aperçu"]];
-  const PHOTOS_ANNONCE = ["Extérieur", "Intérieur", "Coffre"];
+  const ETAPES_ANNONCE = [["permis", "Permis"], ["voiture", "Voiture"], ["details", "Détails"], ["photos", "Photos"], ["lieu", "Lieu"], ["prix", "Prix"], ["apercu", "Aperçu"]];
+  /* La photo principale (numéro 0), puis sept autres au plus : le numéro tient sur un chiffre, ce qui garde les photos dans l'ordre. */
+  const PHOTOS_MAX = 8;
+  const APPARTIENT = [["particulier", "À un particulier", "Elle est à ton nom, ou au nom d'un proche."], ["entreprise", "À une entreprise", "Elle est au nom d'une société."], ["autre", "Autre", "Leasing, association ou autre cas."]];
+  const ENERGIES = ["Essence", "Diesel", "Hybride", "Hybride rechargeable", "Électrique"];
+  /* Identifiant, nom dans le formulaire, nom sur la fiche. */
+  const PNEUS = [["ete", "Été", "Pneus été"], ["toutes-saisons", "Toutes saisons", "Pneus toutes saisons"], ["hiver", "Hiver", "Pneus hiver"], ["hiver-cloutes", "Hiver cloutés", "Pneus hiver cloutés"]];
+  const EQUIPEMENTS = [
+    ["Sécurité et assistance", [["regulateur", "Régulateur de vitesse"], ["4x4", "Quatre roues motrices"], ["capteurs", "Capteurs de stationnement"], ["camera", "Caméra de recul"], ["attelage", "Crochet d'attelage"], ["chaines", "Chaînes à neige"]]],
+    ["Confort", [["clim", "Climatisation"], ["sieges", "Sièges chauffants"], ["isofix", "Compatible siège enfant (Isofix)"]]],
+    ["Multimédia", [["carplay", "Apple CarPlay"], ["android", "Android Auto"], ["bluetooth", "Bluetooth"], ["usb", "Prise USB"], ["aux", "Prise AUX"], ["gps", "Navigation GPS"]]],
+  ];
+  const STATUTS_ANNONCE = { brouillon: ["warn", "À compléter"], a_publier: ["warn", "À publier"], en_ligne: ["ok", "En ligne"], en_pause: ["plain", "En pause"] };
   const CANTONS = ["AG", "AI", "AR", "BE", "BL", "BS", "FR", "GE", "GL", "GR", "JU", "LU", "NE", "NW", "OW", "SG", "SH", "SO", "SZ", "TG", "TI", "UR", "VD", "VS", "ZG", "ZH"];
   /* Les champs de l'étape « Ta voiture » que la lecture du permis peut remplir. */
-  const LUS_SUR_PERMIS = ["plaque", "modele", "annee", "places", "energie", "type"];
-  const ENERGIES = ["Essence", "Diesel", "Hybride", "Électrique"];
-  const STATUTS_ANNONCE = { brouillon: ["warn", "À compléter"], a_publier: ["warn", "À publier"], en_ligne: ["ok", "En ligne"], en_pause: ["plain", "En pause"] };
+  const LUS_SUR_PERMIS = ["plaque", "marque", "modele", "annee", "places", "energie", "type"];
   /* Exemples, comme les barèmes de prix.js : les montants réels ne sont pas encore décidés. */
   const PRIX_JOUR_MIN = 2000, PRIX_JOUR_MAX = 50000;
   const CAUTIONS = { citadine: 30000, compacte: 30000, familiale: 40000, utilitaire: 50000 };
   const UN_JOUR = [new Date(0).toISOString(), new Date(24 * HEURE).toISOString()];
   /* Les kilomètres que le propriétaire inclut par jour de location. */
-  const KM_JOUR = [["100", "100 km par jour"], ["150", "150 km par jour"], ["200", "200 km par jour"], ["300", "300 km par jour"], ["illimite", "Kilomètres illimités"]];
-  /* Une annonce créée avant ce choix garde les 100 km par jour qui valaient alors pour toutes les voitures. */
-  etat.voitures.forEach((a) => { if (a.kmJour === undefined) a.kmJour = a.mode ? "100" : ""; });
+  const KM_JOUR = [["50", "50 km par jour"], ["100", "100 km par jour"], ["150", "150 km par jour"], ["200", "200 km par jour"], ["300", "300 km par jour"], ["illimite", "Kilomètres illimités"]];
+  const AGES_MIN = [18, 19, 20, 21, 22, 23, 24, 25];
+  const RAYON_PRIX = 25;   // en kilomètres : les voitures « proches » pour le prix suggéré
+
+  /* Les annonces commencées avant un changement du parcours reçoivent les champs qui leur manquent. */
+  etat.voitures.forEach((a) => {
+    /* Avant le choix des kilomètres : 100 km par jour valaient pour toutes les voitures. */
+    if (a.kmJour === undefined) a.kmJour = a.mode ? "100" : "";
+    /* Avant la liste des marques, la marque et le modèle s'écrivaient dans un seul champ. */
+    if (a.marque === undefined) {
+      const t = String(a.modele || "").trim(), i = t.indexOf(" ");
+      a.marque = i < 0 ? t : t.slice(0, i);
+      a.modele = i < 0 ? "" : t.slice(i + 1).trim();
+      a.libre = !!t;
+    }
+    /* Une annonce déjà publiée était présentée comme celle d'un particulier. */
+    if (a.appartient === undefined) { a.appartient = a.statut === "brouillon" ? "" : "particulier"; a.precision = ""; }
+    if (a.pneus === undefined) a.pneus = "";
+    if (!Array.isArray(a.equipements)) a.equipements = [];
+    if (a.description === undefined) a.description = "";
+    if (a.adresse === undefined) a.adresse = "";
+    if (a.lieu === undefined) a.lieu = null;
+    if (!a.photos || typeof a.photos !== "object") a.photos = {};
+  });
 
   function annonce(id) { return etat.voitures.find((a) => a.id === id); }
   function clePermis(id) { return "permis|" + id + "|recto"; }
   /* La lecture du permis en cours (une à la fois) : elle continue si l'on quitte l'écran, et l'écran la retrouve en revenant. */
   let lecturePermis = null;
+  /* « Fiat 500 » : la marque puis le modèle. */
+  function nomAnnonce(a) { return [a.marque, a.modele].map((x) => String(x || "").trim()).filter(Boolean).join(" "); }
   function entier(v, min, max) {
     const t = String(v == null ? "" : v).replace(/[\s']/g, "");
     const n = /^\d+$/.test(t) ? Number(t) : NaN;
@@ -2412,6 +2473,7 @@
   /* Ce qui manque à une étape : un message par champ. Un objet vide veut dire que l'étape est complète. */
   function erreursAnnonce(a, etape) {
     const e = {};
+    const ecrit = (v) => String(v == null ? "" : v).trim();
     if (etape === "permis") {
       const p = a.permis;
       /* Phase de test : la photo du permis est facultative, et un permis à un autre nom ne bloque pas. */
@@ -2421,20 +2483,25 @@
       else if (!p.titulaire) e.permis = "Ce permis n'est pas à ton nom. Seul le détenteur inscrit sur le permis peut mettre la voiture en location.";
       else if (etat.compte && p.nom !== nomCompte()) e.permis = "Le nom de ton compte a changé depuis la lecture du permis. Reprends la photo pour le vérifier.";
     } else if (etape === "voiture") {
-      const max = new Date().getFullYear() + 1;
-      if (!plaqueNette(a.plaque) && !(TEST && !String(a.plaque || "").trim())) e.plaque = "Écris la plaque comme sur le permis, par exemple « VD 123456 ».";
-      if (!a.modele || a.modele.trim().length < 2) e.modele = "Écris la marque et le modèle, par exemple « Fiat 500 ».";
-      if (Number.isNaN(entier(a.annee, 1990, max))) e.annee = "Écris l'année de la voiture, entre 1990 et " + max + ".";
+      const max = new Date().getFullYear();
+      if (!plaqueNette(a.plaque) && !(TEST && !ecrit(a.plaque))) e.plaque = "Écris la plaque comme sur le permis, par exemple « VD 123456 ».";
+      if (!APPARTIENT.some(([id]) => id === a.appartient)) e.appartient = "Choisis à qui appartient la voiture.";
+      if (a.appartient === "autre" && ecrit(a.precision).length < 2) e.precision = "Écris à qui appartient la voiture, par exemple « Leasing ».";
+      if (ecrit(a.marque).length < 2) e.marque = a.libre ? "Écris la marque, par exemple « Fiat »." : "Choisis la marque dans la liste.";
+      if (!ecrit(a.modele)) e.modele = a.libre ? "Écris le modèle, par exemple « 500 »." : "Choisis le modèle dans la liste.";
+      if (Number.isNaN(entier(a.annee, 1990, max))) e.annee = "Écris l'année de la première immatriculation, entre 1990 et " + max + ".";
       if (Number.isNaN(entier(a.km, 0, 999999))) e.km = "Écris le kilométrage affiché au compteur, en chiffres.";
       if (!TYPES.some(([id]) => id === a.type)) e.type = "Choisis le type de voiture.";
       if (!["manuelle", "automatique"].includes(a.boite)) e.boite = "Choisis la boîte de vitesses.";
       if (!ENERGIES.includes(a.energie)) e.energie = "Choisis l'énergie.";
       if (Number.isNaN(entier(a.places, 2, 9))) e.places = "Choisis le nombre de places.";
+    } else if (etape === "details") {
+      if (!PNEUS.some(([id]) => id === a.pneus)) e.pneus = "Choisis les pneus montés sur la voiture.";
     } else if (etape === "photos") {
-      if (!(a.photos && a.photos[0]) && !(a.photosServeur && a.photosServeur[0])) e.photos = "Ajoute au moins la photo de l'extérieur.";
+      if (!a.photos || !a.photos[0]) e.photos = "Ajoute la photo principale.";
     } else if (etape === "lieu") {
-      if (!a.ville) e.ville = "Choisis la ville où la voiture est garée.";
-      if (!a.quartier || a.quartier.trim().length < 2) e.quartier = "Écris le quartier ou la commune, par exemple « Flon ».";
+      if (!coordonnees(a.lieu) || !a.lieu.nom) e.localite = "Choisis la localité où la voiture est garée.";
+      if (ecrit(a.adresse).length < 3) e.adresse = "Écris la rue et le numéro, par exemple « Rue du Lac 12 ».";
       if (!["main", "boite"].includes(a.cles)) e.cles = "Choisis comment tu remets les clés.";
     } else if (etape === "prix") {
       const c = centimes(a.prix);
@@ -2450,31 +2517,193 @@
     const m = ETAPES_ANNONCE.find(([id]) => Object.keys(erreursAnnonce(a, id)).length);
     return m ? m[0] : null;
   }
+  /* Les numéros des photos qui suivent la photo principale, dans l'ordre. */
+  function autresPhotos(a) {
+    return Object.keys(a.photos || {}).map(Number).filter((k) => k > 0 && k < PHOTOS_MAX).sort((x, y) => x - y);
+  }
 
-  /* L'annonce sous la forme d'une voiture du catalogue, pour la recherche et la fiche. */
-  function annonceVersVoiture(a, d) {
-    const ville = d.villes.find((x) => x.id === a.ville) || d.villes[0];
+  /* L'annonce sous la forme d'une voiture du catalogue, pour la recherche et la fiche. Elle doit être complète. */
+  function annonceVersVoiture(a) {
     return {
-      id: a.id, aMoi: true, modele: a.modele.trim(), annee: entier(a.annee, 0, 9999), type: a.type, forme: a.type === "utilitaire" ? "fourgon" : "voiture", couleur: "",
-      ville: ville.id, quartier: a.quartier.trim(), lat: ville.lat, lon: ville.lon, prixJour: centimes(a.prix), caution: CAUTIONS[a.type] || CAUTIONS.citadine,
+      id: a.id, aMoi: true, modele: nomAnnonce(a), annee: entier(a.annee, 0, 9999), type: a.type, forme: a.type === "utilitaire" ? "fourgon" : "voiture", couleur: "",
+      ville: "", villeNom: a.lieu.nom, quartier: String(a.quartier || "").trim() || a.lieu.nom, lat: a.lieu.lat, lon: a.lieu.lon,
+      prixJour: centimes(a.prix), caution: CAUTIONS[a.type] || CAUTIONS.citadine,
       places: entier(a.places, 0, 99), boite: a.boite, energie: a.energie, mode: a.mode, delaiReponseH: a.mode === "demande" ? entier(a.delai, 0, 99) : 0,
-      proprietaire: "particulier", cles: a.cles, ageMin: entier(a.ageMin, 0, 99), animaux: !!a.animaux, etranger: !!a.etranger,
+      proprietaire: a.appartient === "entreprise" ? "professionnel" : a.appartient === "autre" ? "autre" : "particulier",
+      cles: a.cles, ageMin: entier(a.ageMin, 0, 99), animaux: !!a.animaux, etranger: !!a.etranger,
       kmParJour: a.kmJour === "illimite" ? "illimite" : entier(a.kmJour, 1, 9999), note: null, locations: 0,
+      pneus: a.pneus, equipements: a.equipements.slice(), description: String(a.description || "").trim(), photos: autresPhotos(a),
     };
   }
   /* Les voitures d'exemple, puis celles que les membres ont mises en ligne. */
   function toutesVoitures(d) {
-    return d.voitures.concat((etat.partagees || []).map((l) => ligneVersVoiture(l, d)));
+    return d.voitures.concat((etat.partagees || []).map(ligneVersVoiture));
   }
   function trouverVoiture(d, id) { return toutesVoitures(d).find((x) => x.id === id); }
 
+  /* ---------- ce que la fiche dit de la voiture ---------- */
+  function pneusVoiture(v) {
+    const p = PNEUS.find(([id]) => id === v.pneus);
+    return p ? `<span class="k-chip">${esc(p[2])}</span>` : "";
+  }
+  /* La description écrite par le propriétaire, puis chaque groupe d'équipements qui a quelque chose de coché. */
+  function blocEquipements(v) {
+    const coches = Array.isArray(v.equipements) ? v.equipements : [];
+    const groupes = EQUIPEMENTS.map(([titre, liste]) => [titre, liste.filter(([id]) => coches.includes(id))]).filter(([, liste]) => liste.length);
+    const texte = String(v.description || "").trim();
+    return (texte ? `<h2 class="t-3">Le mot du propriétaire</h2><p class="description">${esc(texte)}</p>` : "")
+      + (groupes.length ? `<h2 class="t-3">Équipements</h2>` + groupes.map(([titre, liste]) =>
+        `<h3 class="t-4">${titre}</h3><ul class="rang puces">${liste.map(([, nom]) => `<li class="k-chip">${esc(nom)}</li>`).join("")}</ul>`).join("") : "");
+  }
+  /* Les photos d'une voiture mise en location depuis cet appareil, après la photo principale. */
+  function galerieVoiture(v) {
+    const n = Array.isArray(v.photos) ? v.photos : [];
+    /* Les photos d'une voiture de membre viennent du serveur ; celles d'une annonce de cet appareil, de l'appareil. */
+    const source = (k) => (v.partagee ? `src="${esc(photoPartagee(v, k))}" loading="lazy"` : `data-photo="voiture|${esc(v.id)}|${k}"`);
+    return n.length ? `<ul class="galerie">${n.map((k, i) => `<li><img class="photo" ${source(k)} data-absente="retirer" alt="Photo ${i + 2} de la voiture" width="600" height="400"></li>`).join("")}</ul>` : "";
+  }
+
+  /* ---------- marques et modèles ---------- */
+  let marques = null;
+  let marquesEnCours = null;
+  function chargerMarques() {
+    if (marques) return Promise.resolve(marques);
+    if (!marquesEnCours) {
+      const ordre = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
+      const ligne = (nom, autre) => ({ nom, cle: L.norme(nom), autre: L.norme(autre || "") });
+      marquesEnCours = fetch("donnees/marques.json")
+        .then((r) => { if (!r.ok) throw new Error("réponse " + r.status); return r.json(); })
+        .then((j) => {
+          marques = j.marques.map(([nom, modeles, autre]) => Object.assign(ligne(nom, autre), { modeles: modeles.map((m) => ligne(m)).sort((x, y) => ordre.compare(x.nom, y.nom)) }))
+            .sort((x, y) => ordre.compare(x.nom, y.nom));
+          return marques;
+        })
+        .catch((e) => { marquesEnCours = null; throw e; });
+    }
+    return marquesEnCours;
+  }
+  /* Les lignes d'une liste qui répondent à ce qui est écrit : celles qui commencent ainsi, puis celles dont un mot commence ainsi.
+     Sans rien d'écrit, toute la liste. « model3 » trouve « Model 3 », « vw » trouve la marque par son autre nom. */
+  function filtrer(liste, texte) {
+    const q = L.norme(texte), serre = q.replace(/ /g, "");
+    if (!q) return liste;
+    const rang = (x) => (x.cle === q || x.autre === q ? 0
+      : x.cle.startsWith(q) || x.cle.replace(/ /g, "").startsWith(serre) || (x.autre && x.autre.startsWith(q)) ? 1
+      : (" " + x.cle).includes(" " + q) ? 2
+      : q.length > 2 && x.cle.includes(q) ? 3 : -1);
+    return liste.map((x, i) => ({ x, i, r: rang(x) })).filter((y) => y.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).map((y) => y.x);
+  }
+
+  /* ---------- un champ où l'on écrit, avec des propositions juste dessous ---------- */
+  function champCombo(nom, libelle, valeur, o) {
+    return `<div class="k-field" id="c-${nom}"><label class="k-legend" for="${nom}">${libelle}</label>
+      <div class="combo"><input id="${nom}" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="l-${nom}" aria-describedby="e-${nom}"
+        autocomplete="off" autocapitalize="${o.capitales || "off"}" spellcheck="false" maxlength="${o.max}"${o.mode ? ` inputmode="${o.mode}"` : ""}${o.exemple ? ` placeholder="${esc(o.exemple)}"` : ""} value="${esc(valeur)}">
+        <ul class="propositions" id="l-${nom}" role="listbox" aria-label="${esc(o.liste)}" hidden></ul></div>
+      <span id="e-${nom}"></span>${o.aide ? `<small>${o.aide}</small>` : ""}</div>`;
+  }
+  /* o.chercher(texte) : les propositions, ou une promesse ; un échec veut dire que la liste n'a pas pu être chargée.
+     o.texte(p) : ce qui s'écrit dans le champ. o.ligne(p) : ce qui s'affiche dans la liste.
+     o.choisir(p, parGeste) : la proposition retenue, ou null quand le champ est vidé. parGeste : choisie d'un clic ou de la touche Entrée.
+     o.toutAuFocus : la liste entière s'ouvre dès qu'on entre dans le champ. o.libre : ce qui est écrit vaut tel quel, la liste ne fait qu'aider.
+     En quittant le champ, on prend la proposition désignée, sinon la première, comme pour le lieu de la recherche. */
+  function brancherCombo(nom, o) {
+    const moi = jeton;
+    const champ = $("#" + nom), liste = $("#l-" + nom);
+    let trouves = [];      // les propositions affichées
+    let actif = -1;        // celle que les flèches du clavier désignent
+    let tour = 0;          // ignore les réponses d'une saisie déjà dépassée
+    let retenu = champ.value.trim();   // le dernier choix validé
+    const vivant = () => moi === jeton && champ.isConnected;
+    const phrase = (x) => (typeof x === "function" ? x() : x);
+    const fermer = () => {
+      trouves = []; actif = -1; liste.hidden = true; liste.innerHTML = "";
+      champ.setAttribute("aria-expanded", "false"); champ.removeAttribute("aria-activedescendant");
+    };
+    const designer = (i) => {
+      actif = i;
+      $$("[role=option]", liste).forEach((li, k) => li.setAttribute("aria-selected", k === i));
+      if (i < 0) { champ.removeAttribute("aria-activedescendant"); return; }
+      champ.setAttribute("aria-activedescendant", nom + "-" + i);
+      const li = liste.children[i];
+      if (li) li.scrollIntoView({ block: "nearest" });
+    };
+    const signaler = (texte) => {
+      $("#e-" + nom).innerHTML = erreur(texte);
+      $("#c-" + nom).classList.add("err");
+      champ.setAttribute("aria-invalid", "true");
+    };
+    /* puis(liste) reçoit les propositions ; null si la liste n'a pas pu être chargée. Rien n'est appelé si la saisie a changé entre-temps.
+       Une liste déjà sur l'appareil répond tout de suite : le choix est fait avant que le champ suivant reçoive le focus. */
+    function proposer(tout, puis) {
+      const n = ++tour;
+      const suite = (props) => {
+        if (!vivant() || n !== tour) return;
+        if (!props || !props.length) fermer();
+        else {
+          trouves = props;
+          liste.innerHTML = props.map((p, i) => `<li role="option" id="${nom}-${i}" data-i="${i}" aria-selected="false">${o.ligne(p)}</li>`).join("");
+          liste.hidden = false; liste.scrollTop = 0; champ.setAttribute("aria-expanded", "true"); designer(-1);
+        }
+        if (puis) puis(props ? props : props === null ? null : []);
+      };
+      let r;
+      try { r = o.chercher(tout ? "" : champ.value); } catch (e) { r = null; }
+      if (r && typeof r.then === "function") r.then(suite, () => suite(null));
+      else suite(r);
+    }
+    const ouvrir = () => proposer(!champ.value.trim() || champ.value.trim() === retenu);
+    function prendre(p, parGeste) {
+      tour++; retenu = o.texte(p); champ.value = retenu; fermer(); effacerErreur(nom);
+      o.choisir(p, !!parGeste);
+    }
+    function valider(parGeste) {
+      const texte = champ.value.trim();
+      if (actif >= 0 && trouves[actif]) { prendre(trouves[actif], parGeste); return; }
+      if (o.libre || texte === retenu) { tour++; fermer(); retenu = texte; return; }
+      if (!texte) { tour++; fermer(); retenu = ""; o.choisir(null, false); return; }
+      proposer(false, (props) => {
+        if (props && props.length) { prendre(props[0], parGeste); return; }
+        retenu = ""; o.choisir(null, false);
+        signaler(phrase(props === null ? o.panne : o.introuvable));
+      });
+    }
+    champ.addEventListener("focus", () => { champ.select(); if (o.toutAuFocus) ouvrir(); });
+    champ.addEventListener("input", () => proposer(false));
+    champ.addEventListener("blur", () => { if (vivant()) valider(false); });
+    champ.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (liste.hidden) { ouvrir(); return; }
+        const pas = e.key === "ArrowDown" ? 1 : -1;
+        designer(actif < 0 ? (pas > 0 ? 0 : trouves.length - 1) : (actif + pas + trouves.length) % trouves.length);
+      } else if (e.key === "Enter") {
+        /* Liste fermée et rien à valider : la touche Entrée envoie le formulaire, comme dans les autres champs. */
+        if (liste.hidden && (o.libre || champ.value.trim() === retenu)) return;
+        e.preventDefault(); valider(true);
+      } else if (e.key === "Escape" && !liste.hidden) {
+        e.preventDefault(); tour++;
+        if (!o.libre) champ.value = retenu;
+        fermer();
+      }
+    });
+    /* Le champ garde le focus pendant qu'on touche une proposition : sinon elle disparaîtrait avant le clic. */
+    liste.addEventListener("mousedown", (e) => e.preventDefault());
+    liste.addEventListener("click", (e) => {
+      const li = e.target.closest("[role=option]");
+      if (li && trouves[li.dataset.i]) prendre(trouves[li.dataset.i], true);
+    });
+    return { vider() { tour++; retenu = ""; champ.value = ""; fermer(); effacerErreur(nom); } };
+  }
+
   /* Renvoie une annonce vide à remplir (celle déjà commencée s'il y en a une), ou null si l'appareil refuse l'enregistrement. */
   function creerAnnonce() {
-    let a = etat.voitures.find((x) => x.statut === "brouillon" && !x.modele && !(x.photos && x.photos[0]) && !(x.permis && x.permis.date));
+    let a = etat.voitures.find((x) => x.statut === "brouillon" && !nomAnnonce(x) && !(x.photos && x.photos[0]) && !(x.permis && x.permis.date));
     if (!a) {
       a = { id: "m" + Date.now().toString(36), statut: "brouillon", creeLe: new Date().toISOString(),
-        permis: null, lu: {}, plaque: "", modele: "", annee: "", km: "", type: "", boite: "", energie: "", places: "", photos: {},
-        ville: "", villeNom: "", quartier: "", instructions: "", cles: "", prix: "", mode: "", delai: "", kmJour: "", ageMin: "", animaux: false, etranger: false };
+        permis: null, lu: {}, plaque: "", appartient: "", precision: "", marque: "", modele: "", libre: false, annee: "", km: "", type: "", boite: "", energie: "", places: "",
+        pneus: "", equipements: [], description: "", photos: {},
+        lieu: null, adresse: "", quartier: "", instructions: "", cles: "", prix: "", mode: "", delai: "", kmJour: "", ageMin: "", animaux: false, etranger: false };
       etat.voitures.push(a);
       if (!S.ecrire()) { etat.voitures.pop(); toast("Cet appareil refuse l'enregistrement. Libère de l'espace, puis réessaie."); return null; }
     }
@@ -2517,12 +2746,6 @@
   }
 
   /* La photo d'une annonce : celle de l'appareil, sinon celle déjà publiée sur le serveur. */
-  function visuelAnnonce(a) {
-    const forme = a.type === "utilitaire" ? "fourgon" : "voiture";
-    return a.synchroLe && etat.compte && K.pret()
-      ? visuel({ id: a.id, partagee: true, proprietaireId: etat.compte.id, version: a.synchroLe, forme }, "pic")
-      : visuel({ id: a.id, aMoi: true, forme }, "pic");
-  }
   function carteAnnonce(a) {
     const manque = etapeManquante(a);
     /* Une annonce terminée mais pas encore envoyée sur Karly (publiée avant la phase de test, ou sans réseau) est « À publier ». */
@@ -2530,15 +2753,15 @@
     const [classe, texte] = STATUTS_ANNONCE[manque ? "brouillon" : aPublier ? "a_publier" : a.statut] || STATUTS_ANNONCE.brouillon;
     const prix = centimes(a.prix);
     const base = "#/ajouter/voiture/" + esc(a.id) + "/";
-    const lieu = [a.quartier, a.villeNom].filter((x) => x && x.trim()).map(esc).join(", ");
+    const lieu = esc(ouEst({ quartier: a.quartier, villeNom: a.lieu ? a.lieu.nom : a.villeNom }));
     const action = manque || a.statut === "brouillon" || aPublier
       ? `<a class="k-btn quiet" href="${base}${manque || "apercu"}">${aPublier ? "Publier ma voiture" : "Reprendre la mise en ligne"}</a>`
       : `<a class="k-btn quiet" href="#/voiture/${esc(a.id)}"${a.statut === "en_ligne" ? "" : " hidden"}>Voir l'annonce</a>
          <a class="k-btn quiet" href="${base}voiture">Modifier</a>
          <button class="k-btn quiet" data-faire="${a.statut === "en_ligne" ? "pause" : "reprise"}" data-id="${esc(a.id)}">${a.statut === "en_ligne" ? "Mettre en pause" : "Remettre en ligne"}</button>`;
     return `<li class="k-card annonce">
-      <div class="k-car nu">${visuelAnnonce(a)}
-        <span class="mid"><b class="nom">${esc(a.modele.trim() || "Voiture sans nom")}${a.annee ? ` <span class="an">${esc(a.annee)}</span>` : ""}</b>
+      <div class="k-car nu">${visuel({ id: a.id, aMoi: true, forme: a.type === "utilitaire" ? "fourgon" : "voiture" }, "pic")}
+        <span class="mid"><b class="nom">${esc(nomAnnonce(a) || "Voiture sans nom")}${a.annee ? ` <span class="an">${esc(a.annee)}</span>` : ""}</b>
           <span class="ou">${lieu || "Lieu à préciser"}${Number.isNaN(prix) ? "" : " · " + chf(prix) + " par jour"}</span>
           <span class="k-badge ${classe}">${texte}</span></span></div>
       <div class="rang">${action}<button class="k-btn quiet" data-faire="supprimer" data-id="${esc(a.id)}">Supprimer</button></div></li>`;
@@ -2565,7 +2788,7 @@
     if (!liste.length) {
       afficher(`<section class="page"><h1 class="t-1" id="titre" tabindex="-1">Mes voitures</h1>
         <div class="k-vide"><h2 class="t-3">Aucune voiture en location</h2>
-        <p class="muted">Mets ta voiture en ligne en six étapes courtes, à partir d'une photo de ton permis de circulation. Tu peux t'arrêter et reprendre plus tard.</p>
+        <p class="muted">Mets ta voiture en ligne en quelques étapes courtes, à partir d'une photo de ton permis de circulation. Tu peux t'arrêter et reprendre plus tard.</p>
         <button class="k-btn" data-faire="nouvelle">Mettre ma voiture en ligne</button></div></section>`);
     } else {
       afficher(`<section class="page etroit"><div class="entete"><h1 class="t-1" id="titre" tabindex="-1">Mes voitures</h1>
@@ -2643,11 +2866,16 @@
     if (!ids.includes(etape)) { location.replace(base + (manque || "apercu")); return; }
     if (manque && ids.indexOf(manque) < ids.indexOf(etape)) { location.replace(base + manque); return; }
 
-    if (!donnees) ecranChargement("Préparation de l'annonce…");
+    if (!donnees || (etape === "voiture" && !marques)) ecranChargement("Préparation de l'annonce…");
     let d;
     try { d = await charger(); }
     catch (e) { if (moi === jeton) ecranErreur("L'annonce ne s'affiche pas", TEXTE_ERREUR()); return; }
     if (moi !== jeton) return;
+    /* Avant le lieu libre, on choisissait une des villes proposées : elle devient la localité de l'annonce. */
+    if (!a.lieu && a.ville) {
+      const x = d.villes.find((y) => y.id === a.ville);
+      if (x) { a.lieu = { nom: x.nom, canton: "", npa: "", lat: x.lat, lon: x.lon }; sauver(); }
+    }
 
     const i = ids.indexOf(etape);
     const suivant = () => { location.hash = base + ids[i + 1]; };
@@ -2689,6 +2917,7 @@
 
     /* L'étape du permis : une photo du recto, lue sur l'appareil. Elle remplit l'étape suivante et vérifie que la voiture est au nom du compte. */
     async function etapePermis() {
+      chargerMarques().catch(() => undefined);
       /* Juste après l'inscription d'un propriétaire : la mise en ligne s'ouvre, et on peut la remettre à plus tard. */
       const accueil = etat.apresInscription && etat.apresInscription.annonce === a.id ? etat.apresInscription : null;
       const cle = clePermis(a.id);
@@ -2726,7 +2955,7 @@
         if (!p.titulaire && TEST) {
           /* Phase de test : un permis à un autre nom ne bloque pas. On le signale, et ce qui a été lu sert quand même. */
           const lu = a.lu || {};
-          const valeurs = [lu.plaque, lu.modele, lu.annee, lu.places ? lu.places + " places" : "", lu.energie].filter(Boolean);
+          const valeurs = [lu.plaque, [lu.marque, lu.modele].filter(Boolean).join(" "), lu.annee, lu.places ? lu.places + " places" : "", lu.energie].filter(Boolean);
           return `<p class="k-notice warn" role="status">${ic("alert")}<span>${p.ressemble ? "<b>Ton nom n'a pas été trouvé sur ce permis.</b> Pendant la phase de test, tu peux continuer quand même." : "<b>Cette photo n'a pas pu être lue comme un permis de circulation.</b> Tu peux la reprendre, ou continuer et remplir l'annonce à la main."}
             ${valeurs.length ? " Lu sur la photo : " + valeurs.map(esc).join(" · ") + "." : ""}</span></p>`;
         }
@@ -2742,8 +2971,8 @@
             <span class="rang"><button type="button" class="k-btn" data-reprendre>Reprendre la photo</button></span></span></div>`;
         }
         const lu = a.lu || {};
-        const valeurs = [lu.plaque, lu.modele, lu.annee, lu.places ? lu.places + " places" : "", lu.energie, lu.type === "utilitaire" ? "utilitaire" : ""].filter(Boolean);
-        const noms = { plaque: "la plaque", modele: "la marque et le modèle", annee: "l'année", places: "le nombre de places" };
+        const valeurs = [lu.plaque, [lu.marque, lu.modele].filter(Boolean).join(" "), lu.annee, lu.places ? lu.places + " places" : "", lu.energie, lu.type === "utilitaire" ? "utilitaire" : ""].filter(Boolean);
+        const noms = { plaque: "la plaque", marque: "la marque et le modèle", annee: "l'année", places: "le nombre de places" };
         const manque = Object.keys(noms).filter((nom) => !lu[nom]).map((nom) => noms[nom]);
         const fin = !valeurs.length ? "Les informations de la voiture n'ont pas pu être lues : tu les écriras à l'étape suivante."
           : "Lu sur la photo : " + valeurs.map(esc).join(" · ") + "." + (manque.length ? " Pas lu : " + manque.join(", ") + ". Tu l'écriras à l'étape suivante." : "");
@@ -2770,16 +2999,29 @@
         if (focus) { const c = $("#photo-permis"); if (c) c.focus(); }
       }
 
+      /* « Volkswagen Golf 1.5 TSI », lu d'un bloc, devient la marque de la liste et le reste du modèle, écrits à la main. */
+      function separer(texte) {
+        const mots = String(texte).trim().split(/\s+/);
+        const tout = L.norme(texte);
+        const debuts = (x) => [x.cle, x.autre].filter((c) => c && (tout === c || tout.startsWith(c + " ")));
+        const m = (marques || []).filter((x) => debuts(x).length).sort((x, y) => debuts(y)[0].length - debuts(x)[0].length)[0];
+        const n = m ? debuts(m)[0].split(" ").length : 1;
+        return { marque: m ? m.nom : mots[0], modele: mots.slice(n).join(" ") };
+      }
       /* Les champs lus remplissent l'annonce, sans écraser ce que le propriétaire a corrigé lui-même. */
       function appliquer(champs) {
         const avant = a.lu || {}, lu = {};
+        const lus = Object.assign({}, champs);
+        if (lus.modele) Object.assign(lus, separer(lus.modele));
         LUS_SUR_PERMIS.forEach((nom) => {
-          const v = champs[nom];
+          const v = lus[nom];
           if (!v) return;
           const actuel = String(a[nom] == null ? "" : a[nom]);
           if (!actuel.trim() || actuel === String(avant[nom] == null ? "" : avant[nom])) a[nom] = v;
           lu[nom] = v;
         });
+        /* Le modèle lu sur le permis est rarement écrit comme dans la liste : les deux champs passent en saisie libre. */
+        if ((lu.marque && a.marque === lu.marque) || (lu.modele && a.modele === lu.modele)) a.libre = true;
         a.lu = lu;
       }
 
@@ -2855,7 +3097,7 @@
       });
       if (accueil) $("#passer").addEventListener("click", () => {
         /* Rien n'a été commencé : l'annonce vide n'encombre pas « Mes voitures ». */
-        const rien = !(a.permis && a.permis.date) && !String(a.modele || "").trim();
+        const rien = !(a.permis && a.permis.date) && !nomAnnonce(a);
         if (rien) etat.voitures = etat.voitures.filter((x) => x.id !== a.id);
         etat.apresInscription = null;
         sauver();
@@ -2880,118 +3122,265 @@
     if (etape === "permis") { etapePermis(); return; }
 
     if (etape === "voiture") {
+      /* Sans la liste des marques (hors ligne à la première visite), la marque et le modèle s'écrivent à la main. */
+      let listes = null;
+      try { listes = await chargerMarques(); } catch (e) { listes = null; }
+      if (moi !== jeton) return;
+      const cetteAnnee = new Date().getFullYear();
+      const annees = [];
+      for (let y = cetteAnnee; y >= 1990; y--) annees.push({ nom: String(y), cle: String(y), autre: "" });
+      const aLaMain = () => a.libre || !listes;
       /* Un champ rempli par la lecture du permis, et pas retouché depuis, le dit sous le champ. */
       const lu = (nom) => (a.lu && a.lu[nom] != null && String(a[nom]) === String(a.lu[nom]) ? "Lu sur ton permis : vérifie." : "");
       const dejaLu = LUS_SUR_PERMIS.some((nom) => lu(nom));
+      /* Juste après l'inscription d'un propriétaire : la mise en ligne s'ouvre, et on peut la remettre à plus tard. */
+      const accueil = etat.apresInscription && etat.apresInscription.annonce === a.id ? etat.apresInscription : null;
       afficher(`<section class="page etroit">${tete}
         <h1 class="t-1" id="titre" tabindex="-1">Ta voiture</h1>
-        <p>${dejaLu ? "Une partie de l'annonce vient de ton permis. Vérifie les champs marqués « Lu sur ton permis » : la lecture d'une photo peut se tromper. Complète le reste."
+        <p>${accueil ? "Ton compte est créé. Décris ta voiture pour la mettre en ligne, ou passe cette étape : tu pourras le faire plus tard depuis « Louer ma voiture »."
+          : dejaLu ? "Une partie de l'annonce vient de ton permis. Vérifie les champs marqués « Lu sur ton permis » : la lecture d'une photo peut se tromper. Complète le reste."
           : "Ces informations s'affichent sur l'annonce. Tout est enregistré au fur et à mesure : tu peux t'arrêter et reprendre plus tard."}</p>
         <form id="f" novalidate>
+          ${radios("appartient", "Avant de commencer : à qui appartient la voiture ?", APPARTIENT, a.appartient)}
+          <div id="zone-precision"${a.appartient === "autre" ? "" : " hidden"}>${champ("precision", "Précise à qui elle appartient", saisie("precision", a.precision, 60))}</div>
           ${champ("plaque", "Plaque d'immatriculation", saisie("plaque", a.plaque || "", 10), [lu("plaque"), TEST ? "Facultatif pendant la phase de test." : "", "Elle n'apparaît pas sur l'annonce."].filter(Boolean).join(" "))}
-          ${champ("modele", "Marque et modèle", saisie("modele", a.modele, 40), lu("modele"))}
-          <div class="duo">${champ("annee", "Année", saisie("annee", a.annee, 4, "numeric"), lu("annee"))}${champ("km", "Kilométrage", saisie("km", a.km, 7, "numeric"))}</div>
+          <div class="zone" id="zone-marque"></div>
+          <div class="duo">${champCombo("annee", "Année de première immatriculation", a.annee, { max: 4, mode: "numeric", liste: "Années proposées", aide: lu("annee") || "Écris-la, ou choisis-la dans la liste." })}${champ("km", "Kilométrage", saisie("km", a.km, 7, "numeric"))}</div>
           ${champ("type", "Type de voiture", liste("type", TYPES, a.type), lu("type"))}
           <div class="duo">${champ("boite", "Boîte de vitesses", liste("boite", [["manuelle", "Manuelle"], ["automatique", "Automatique"]], a.boite))}${champ("energie", "Énergie", liste("energie", ENERGIES.map((x) => [x, x]), a.energie), lu("energie"))}</div>
           ${champ("places", "Nombre de places", liste("places", [2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, n + " places"]), a.places), lu("places"))}
+          <button class="k-btn block">Continuer vers les détails</button>
+          ${accueil ? `<button type="button" class="k-btn sec block" id="passer">Passer cette étape</button>` : ""}
+        </form></section>`, true);
+
+      /* La marque et le modèle : choisis dans la liste, ou écrits à la main quand la voiture n'y est pas. */
+      const dessinerMarque = (focus) => {
+        const zone = $("#zone-marque");
+        if (aLaMain()) {
+          zone.innerHTML = `${listes ? "" : `<p class="k-notice warn" role="status">${ic("alert")}<span>La liste des marques n'a pas pu être chargée. Écris la marque et le modèle de ta voiture.</span></p>`}
+            <div class="duo">${champ("marque", "Marque", saisie("marque", a.marque, 30), lu("marque"))}${champ("modele", "Modèle", saisie("modele", a.modele, 40), lu("modele"))}</div>
+            ${listes ? `<p class="muted small">Écris-les comme sur ton permis de circulation.</p>
+            <button type="button" class="k-link debut" id="vers-liste">Revenir à la liste des marques</button>` : ""}`;
+          if (listes) $("#vers-liste").addEventListener("click", () => {
+            /* Ce qui a été écrit est gardé s'il se trouve dans la liste. */
+            const tout = L.norme(a.marque + " " + a.modele);
+            const debuts = (x) => [x.cle, x.autre].filter((c) => c && (tout === c || tout.startsWith(c + " ")));
+            const m = listes.filter((x) => debuts(x).length).sort((x, y) => y.cle.length - x.cle.length)[0];
+            const reste = m ? tout.slice(debuts(m)[0].length).trim() : "";
+            const modele = m && m.modeles.find((x) => x.cle === reste);
+            a.libre = false; a.marque = m ? m.nom : ""; a.modele = modele ? modele.nom : "";
+            sauver(); dessinerMarque("marque");
+          });
+        } else {
+          const nomSeul = { texte: (p) => p.nom, ligne: (p) => `<b>${esc(p.nom)}</b>`, toutAuFocus: true };
+          zone.innerHTML = `<div class="duo">${champCombo("marque", "Marque", a.marque, { max: 30, capitales: "words", liste: "Marques proposées", aide: lu("marque") })}${champCombo("modele", "Modèle", a.modele, { max: 40, liste: "Modèles proposés", aide: lu("modele") })}</div>
+            <button type="button" class="k-link debut" id="vers-libre">Je ne trouve pas ma voiture</button>`;
+          const modele = brancherCombo("modele", Object.assign({
+            chercher: (t) => { const m = listes.find((x) => x.nom === a.marque); return m ? filtrer(m.modeles, t) : []; },
+            choisir: (p) => { a.modele = p ? p.nom : ""; sauver(); },
+            introuvable: () => (a.marque ? "Ce modèle n'est pas dans la liste. Vérifie l'orthographe, ou touche « Je ne trouve pas ma voiture »." : "Choisis d'abord la marque."),
+          }, nomSeul));
+          brancherCombo("marque", Object.assign({
+            chercher: (t) => filtrer(listes, t),
+            choisir: (p, parGeste) => {
+              const nom = p ? p.nom : "";
+              /* Une autre marque : le modèle choisi ne vaut plus. */
+              if (nom !== a.marque) { a.marque = nom; a.modele = ""; modele.vider(); }
+              sauver();
+              if (p && parGeste) $("#modele").focus();
+            },
+            introuvable: "Cette marque n'est pas dans la liste. Vérifie l'orthographe, ou touche « Je ne trouve pas ma voiture ».",
+          }, nomSeul));
+          $("#vers-libre").addEventListener("click", () => {
+            /* Ce qui vient d'être écrit sans être dans la liste passe dans les champs libres. */
+            if (!a.marque) a.marque = $("#marque").value.trim();
+            if (!a.modele) a.modele = $("#modele").value.trim();
+            a.libre = true; sauver(); dessinerMarque(a.marque ? "modele" : "marque");
+          });
+        }
+        if (focus) $("#" + focus).focus();
+      };
+      dessinerMarque();
+      brancherCombo("annee", {
+        libre: true, toutAuFocus: true,
+        chercher: (t) => filtrer(annees, t),
+        texte: (p) => p.nom, ligne: (p) => `<b>${esc(p.nom)}</b>`,
+        choisir: (p) => { if (p) { a.annee = p.nom; sauver(); } },
+      });
+
+      const champs = ["plaque", "appartient", "precision", "marque", "modele", "annee", "km", "type", "boite", "energie", "places"];
+      formulaire(champs, () => {
+        a.plaque = $("#plaque").value;
+        a.appartient = choisi("appartient"); a.precision = $("#precision").value;
+        $("#zone-precision").hidden = a.appartient !== "autre";
+        if (aLaMain()) { a.marque = $("#marque").value; a.modele = $("#modele").value; }
+        ["annee", "km", "type", "boite", "energie", "places"].forEach((nom) => { a[nom] = $("#" + nom).value; });
+      });
+      if (accueil) $("#passer").addEventListener("click", () => {
+        /* Rien n'a été écrit : l'annonce vide n'encombre pas « Mes voitures ». */
+        const rien = champs.every((nom) => !String(a[nom] || "").trim());
+        if (rien) etat.voitures = etat.voitures.filter((x) => x.id !== a.id);
+        etat.apresInscription = null;
+        sauver();
+        toast(rien ? "Tu pourras mettre ta voiture en ligne plus tard, depuis « Louer ma voiture »" : "Ta voiture t'attend dans « Mes voitures »");
+        location.replace(accueil.suite || "#/");
+      });
+      return;
+    }
+
+    if (etape === "details") {
+      const groupe = ([titre, choix]) => `<fieldset class="choix-liste"><legend class="k-legend">${titre}</legend>
+        <div class="coches">${choix.map(([v, t]) => `<label class="k-chip coche"><input type="checkbox" class="sr" name="equipement" value="${v}"${a.equipements.includes(v) ? " checked" : ""}>${ic("check")}${t}</label>`).join("")}</div></fieldset>`;
+      afficher(`<section class="page etroit">${tete}
+        <h1 class="t-1" id="titre" tabindex="-1">Les détails</h1>
+        <p>Coche ce que ta voiture a. Les locataires le lisent sur l'annonce avant de réserver.</p>
+        <form id="f" novalidate>
+          ${champ("pneus", "Pneus montés en ce moment", liste("pneus", PNEUS, a.pneus), "Pense à le changer ici quand tu changes de pneus.")}
+          ${EQUIPEMENTS.map(groupe).join("")}
+          ${champ("description", "Décris ta voiture (facultatif)", `<textarea id="description" maxlength="600">${esc(a.description)}</textarea>`, "Ce qui la rend pratique ou agréable : son état, la taille du coffre, ce qu'il faut savoir avant de partir.")}
           <button class="k-btn block">Continuer vers les photos</button>
         </form></section>`, true);
-      const champs = ["plaque", "modele", "annee", "km", "type", "boite", "energie", "places"];
-      formulaire(champs, () => { champs.forEach((nom) => { a[nom] = $("#" + nom).value; }); });
+      formulaire(["pneus"], () => {
+        a.pneus = $("#pneus").value;
+        a.equipements = $$("input[name=equipement]:checked").map((x) => x.value);
+        a.description = $("#description").value;
+      });
       return;
     }
 
     if (etape === "photos") {
       afficher(`<section class="page etroit">${tete}
         <h1 class="t-1" id="titre" tabindex="-1">Les photos</h1>
-        <p>La photo de l'extérieur suffit pour publier. L'intérieur et le coffre aident les locataires à choisir.</p>
+        <p>La photo principale est celle que les locataires voient en premier, dans la recherche. Ajoute ensuite l'intérieur, le coffre et les côtés : jusqu'à ${PHOTOS_MAX - 1} autres photos.</p>
         <div id="err-photo"></div>
-        <ul class="angles trois" id="c-photos"></ul>
-        <div id="e-photos"></div>
+        <div class="zone" id="c-photos"></div>
         <button class="k-btn block" id="continuer">Continuer vers le lieu</button>
       </section>`, true);
       const prefixe = "voiture|" + a.id + "|";
-      let photos = {};
+      let photos = {};        // numéro → { cle, blob, date }
+      let occupe = false;     // un enregistrement est en cours : on n'en lance pas un second
+      const autres = () => Object.keys(photos).map(Number).filter((k) => k > 0).sort((x, y) => x - y);
+      const libres = () => { const l = []; for (let k = 1; k < PHOTOS_MAX; k++) if (!photos[k]) l.push(k); return l; };
+      const adresse = (x) => { const u = URL.createObjectURL(x.blob); liens.push(u); return u; };
+      const avis = (html) => { $("#err-photo").innerHTML = html; };
       const dessiner = (focus) => {
         liens.forEach((u) => URL.revokeObjectURL(u)); liens = [];
-        $("#c-photos").innerHTML = PHOTOS_ANNONCE.map((nom, k) => {
-          const x = photos[k];
-          /* Une photo déjà publiée depuis un autre appareil : elle vient du serveur. */
-          const publiee = !x && a.photosServeur && a.photosServeur[k] && a.synchroLe && etat.compte && K.pret();
-          let image = `<span class="vide">${ic("camera")}</span>`;
-          if (x) { const u = URL.createObjectURL(x.blob); liens.push(u); image = `<img src="${u}" alt="">`; }
-          else if (publiee) image = `<img src="${esc(K.photoVoiture(etat.compte.id, a.id, k, a.synchroLe))}" alt="">`;
-          return `<li><label class="angle${x || publiee ? " fait" : ""}"><input type="file" accept="image/*" class="sr" data-i="${k}" id="photo-${k}">
-            ${image}<b>${esc(nom)}</b><small>${x ? "Ajoutée · changer" : publiee ? "Publiée · changer" : k === 0 ? "À ajouter" : "Facultatif"}</small></label></li>`;
-        }).join("");
-        $$("#c-photos input").forEach((c) => c.addEventListener("change", () => prendre(c)));
-        if (focus != null) { const c = $("#photo-" + focus); if (c) c.focus(); }
+        const p = photos[0], reste = libres().length;
+        $("#c-photos").innerHTML = `<label class="angle principale${p ? " fait" : ""}"><input type="file" accept="image/*" class="sr" id="photo-0">
+            ${p ? `<img src="${adresse(p)}" alt="">` : `<span class="vide">${ic("camera")}</span>`}
+            <b>Photo principale</b><small>${p ? "Ajoutée · changer" : "À ajouter : la voiture entière, de trois quarts avant"}</small></label>
+          <div id="e-photos"></div>
+          <h2 class="t-3">Autres photos</h2>
+          <ul class="angles trois">${autres().map((k, n) => `<li class="cliche"><img src="${adresse(photos[k])}" alt="Photo ${n + 2}">
+              <span class="rang"><button type="button" class="k-btn quiet" data-principale="${k}" aria-label="Mettre la photo ${n + 2} en photo principale">Principale</button>
+                <button type="button" class="k-btn quiet" data-retirer="${k}" aria-label="Retirer la photo ${n + 2}">Retirer</button></span></li>`).join("")}
+            ${reste ? `<li><label class="angle"><input type="file" accept="image/*" multiple class="sr" id="photo-plus">
+              <span class="vide">${ic("plus")}</span><b>Ajouter des photos</b><small>Facultatif · encore ${reste} au plus</small></label></li>` : ""}</ul>
+          ${reste ? "" : `<p class="muted small">Cette annonce a ses ${PHOTOS_MAX} photos. Retire-en une pour en ajouter une autre.</p>`}`;
+        $("#photo-0").addEventListener("change", (e) => ajouter(e.target, true));
+        if (reste) $("#photo-plus").addEventListener("change", (e) => ajouter(e.target, false));
+        $$("[data-principale]").forEach((b) => b.addEventListener("click", () => changer(() => S.echangerPhotos(prefixe + 0, prefixe + b.dataset.principale), "La photo principale n'a pas pu être changée. Réessaie.", "photo-0")));
+        $$("[data-retirer]").forEach((b) => b.addEventListener("click", () => changer(() => S.supprimerPhotos(prefixe + b.dataset.retirer), "La photo n'a pas pu être retirée. Réessaie.", "photo-plus")));
+        const c = focus && $("#" + focus);
+        if (c) c.focus();
       };
-      async function prendre(c) {
-        const fichier = c.files && c.files[0];
-        const k = Number(c.dataset.i);
-        if (!fichier) return;
-        $("#err-photo").innerHTML = "";
-        try {
-          const blob = await reduire(fichier);
-          const date = new Date().toISOString();
-          await S.mettrePhoto(prefixe + k, blob, date);
-          if (moi !== jeton) return;
-          photos[k] = { cle: prefixe + k, blob, date };
-          a.photos[k] = date; sauver();
-          $("#e-photos").innerHTML = "";
-          dessiner(k);
-        } catch (e) {
-          if (moi !== jeton) return;
-          c.value = "";
-          $("#err-photo").innerHTML = erreur("La photo « " + PHOTOS_ANNONCE[k] + " » n'a pas pu être enregistrée. Reprends-la, ou choisis une image JPEG ou PNG.");
+      /* Les photos réellement présentes sur l'appareil : l'annonce ne retient que celles-là. Renvoie false si elles ne se lisent pas. */
+      async function relire() {
+        let lues;
+        try { lues = await S.lirePhotos(prefixe); } catch (e) { return false; }
+        photos = {}; a.photos = {};
+        lues.forEach((x) => {
+          const k = Number(x.cle.slice(prefixe.length));
+          if (Number.isInteger(k) && k >= 0 && k < PHOTOS_MAX) { photos[k] = x; a.photos[k] = x.date; }
+        });
+        sauver();
+        return true;
+      }
+      async function ajouter(c, principale) {
+        const fichiers = Array.from(c.files || []);
+        if (!fichiers.length || occupe) return;
+        occupe = true;
+        avis(`<p class="k-notice" role="status">${ic("clock")}<span>Enregistrement ${fichiers.length > 1 ? "des photos" : "de la photo"}…</span></p>`);
+        let rates = 0, trop = 0;
+        for (const fichier of fichiers) {
+          const k = principale ? 0 : libres()[0];
+          if (k === undefined) { trop++; continue; }
+          try {
+            const blob = await reduire(fichier);
+            const date = new Date().toISOString();
+            await S.mettrePhoto(prefixe + k, blob, date);
+            photos[k] = { cle: prefixe + k, blob, date };
+            a.photos[k] = date;
+          } catch (e) { rates++; }
+          if (principale) break;
         }
+        sauver();
+        if (moi !== jeton) return;
+        occupe = false;
+        dessiner(principale ? "photo-0" : "photo-plus");
+        const phrases = [];
+        if (rates) phrases.push((rates > 1 ? rates + " photos n'ont pas pu être enregistrées" : principale ? "La photo n'a pas pu être enregistrée" : "Une photo n'a pas pu être enregistrée") + ". Reprends-la, ou choisis une image JPEG ou PNG.");
+        if (trop) phrases.push("Une annonce a " + PHOTOS_MAX + " photos au plus : " + (trop > 1 ? "les " + trop + " dernières n'ont pas été ajoutées." : "la dernière n'a pas été ajoutée."));
+        avis(phrases.length ? erreur(phrases.join(" ")) : "");
+      }
+      /* Mettre une photo en principale, ou la retirer : on relit ensuite ce que l'appareil garde vraiment. */
+      async function changer(faire, phraseEchec, focus) {
+        if (occupe) return;
+        occupe = true;
+        let ok = true;
+        try { await faire(); } catch (e) { ok = false; }
+        const lu = await relire();
+        if (moi !== jeton) return;
+        occupe = false;
+        dessiner(focus);
+        avis(ok && lu ? "" : erreur(phraseEchec));
       }
       $("#continuer").addEventListener("click", () => {
         const pb = erreursAnnonce(a, "photos").photos;
         $("#e-photos").innerHTML = pb ? erreur(pb) : "";
-        if (pb) { const c = $("#photo-0"); if (c) c.focus(); return; }
+        if (pb) { $("#photo-0").focus(); return; }
         suivant();
       });
-      let lues = null;
-      try { lues = await S.lirePhotos(prefixe); } catch (e) { lues = null; }
+      const lu = await relire();
       if (moi !== jeton) return;
-      if (lues === null) {
-        $("#err-photo").innerHTML = `<p class="k-notice err" role="alert">${ic("alert")}<span>Cet appareil ne permet pas d'enregistrer des photos (navigation privée ou stockage désactivé). Ouvre Karly dans une fenêtre normale pour ajouter tes photos.</span></p>`;
-      } else {
-        /* L'annonce ne retient que les photos réellement présentes sur l'appareil. */
-        a.photos = {};
-        lues.forEach((x) => { const k = Number(x.cle.split("|")[2]); photos[k] = x; a.photos[k] = x.date; });
-        sauver();
-      }
       dessiner();
+      if (!lu) avis(`<p class="k-notice err" role="alert">${ic("alert")}<span>Cet appareil ne permet pas d'enregistrer des photos (navigation privée ou stockage désactivé). Ouvre Karly dans une fenêtre normale pour ajouter tes photos.</span></p>`);
       return;
     }
 
     if (etape === "lieu") {
+      const nomLieu = (p) => (p ? p.nom + (p.canton ? " (" + p.canton + ")" : "") : "");
       afficher(`<section class="page etroit">${tete}
         <h1 class="t-1" id="titre" tabindex="-1">Où récupérer la voiture</h1>
-        <p>Les locataires voient le quartier. L'adresse exacte et tes instructions ne sont données qu'après la confirmation.</p>
+        <p>Les locataires voient la localité, et le quartier si tu l'écris. L'adresse exacte et tes instructions ne sont données qu'après la confirmation.</p>
         <form id="f" novalidate>
-          ${champ("ville", "Ville", liste("ville", d.villes.map((v) => [v.id, v.nom]), a.ville), "Karly ne couvre pour l'instant que ces villes.")}
-          ${champ("quartier", "Quartier ou commune", saisie("quartier", a.quartier, 40))}
+          ${champCombo("localite", "Localité", nomLieu(a.lieu), { max: 60, capitales: "words", exemple: "Ville, village ou code postal", liste: "Localités proposées", aide: "Toutes les localités de Suisse, du village à la grande ville." })}
+          ${champ("adresse", "Rue et numéro", `<input id="adresse" maxlength="80" autocomplete="street-address" value="${esc(a.adresse)}" aria-describedby="e-adresse">`, "Donnés au locataire après la confirmation seulement.")}
+          ${champ("quartier", "Quartier (facultatif)", saisie("quartier", a.quartier, 40), "Utile dans une grande ville, par exemple « Flon ».")}
           ${champ("instructions", "Instructions pour trouver la voiture (facultatif)", `<textarea id="instructions" maxlength="500">${esc(a.instructions)}</textarea>`)}
           ${radios("cles", "Remise des clés", [["main", "En main propre", "Tu retrouves le locataire au départ et au retour."], ["boite", "Boîte à clés à code", "Le locataire reçoit le code après la confirmation."]], a.cles)}
           <button class="k-btn block">Continuer vers le prix</button>
         </form></section>`, true);
-      formulaire(["ville", "quartier", "cles"], () => {
-        a.ville = $("#ville").value;
-        const v = d.villes.find((x) => x.id === a.ville);
-        a.villeNom = v ? v.nom : "";
-        a.quartier = $("#quartier").value; a.instructions = $("#instructions").value; a.cles = choisi("cles");
+      /* La liste des localités se charge sans attendre : elle sera prête à la première lettre. */
+      L.charger().catch(() => undefined);
+      brancherCombo("localite", {
+        chercher: (t) => (L.norme(t).length < 2 ? [] : L.charger().then((lieux) => L.chercher(lieux, t, 6))),
+        texte: nomLieu,
+        ligne: (p) => `${ic("pin")}<b>${esc(p.nom)}</b><span>${esc(p.npa)} · ${esc(p.canton)}</span>`,
+        choisir: (p) => { a.lieu = p ? { nom: p.nom, canton: p.canton, npa: p.npa, lat: p.lat, lon: p.lon } : null; sauver(); },
+        introuvable: "Cette localité est introuvable. Vérifie l'orthographe, ou écris un code postal.",
+        panne: () => (navigator.onLine === false ? "Tu es hors ligne : la liste des localités n'est pas disponible. Réessaie quand le réseau sera là." : "La liste des localités n'a pas pu être chargée. Vérifie ta connexion, puis réessaie."),
+      });
+      formulaire(["localite", "adresse", "cles"], () => {
+        a.adresse = $("#adresse").value; a.quartier = $("#quartier").value; a.instructions = $("#instructions").value; a.cles = choisi("cles");
       });
       return;
     }
 
     if (etape === "prix") {
-      /* Prix suggéré : la moyenne des voitures du même type, dans la même ville si possible. */
+      /* Prix suggéré : la moyenne des voitures du même type, près de la localité si possible. */
       const memeType = d.voitures.filter((v) => v.type === a.type);
-      const proches = memeType.filter((v) => v.ville === a.ville);
+      const proches = memeType.filter((v) => distance(a.lieu, v) <= RAYON_PRIX);
       const base2 = proches.length ? proches : memeType.length ? memeType : d.voitures;
       const suggere = Math.round(base2.reduce((somme, v) => somme + v.prixJour, 0) / base2.length / 100) * 100;
       if (!a.prix && !a.prixPropose) { a.prix = String(suggere / 100); a.prixPropose = true; sauver(); }
@@ -3000,13 +3389,13 @@
       afficher(`<section class="page etroit">${tete}
         <h1 class="t-1" id="titre" tabindex="-1">Prix et réservations</h1>
         <form id="f" novalidate>
-          ${champ("prix", "Prix par jour, en francs", saisie("prix", a.prix, 7, "decimal"), `Prix suggéré pour une ${esc(typeNom)}${proches.length ? " à " + esc(a.villeNom) : ""} : ${chf(suggere)}. Tu peux le changer.`)}
+          ${champ("prix", "Prix par jour, en francs", saisie("prix", a.prix, 7, "decimal"), `Prix suggéré pour une ${esc(typeNom)}${proches.length ? " près de " + esc(a.lieu.nom) : ""} : ${chf(suggere)}. Tu peux le changer.`)}
           <p class="k-notice" id="gain" aria-live="polite"></p>
           ${radios("mode", "Réservations", [["immediate", "Réservation immédiate", "Le locataire réserve sans attendre ta réponse."], ["demande", "Sur demande", "Tu acceptes ou refuses chaque demande."]], a.mode)}
           <div id="zone-delai"${a.mode === "demande" ? "" : " hidden"}>${champ("delai", "Ton délai de réponse", liste("delai", [[2, "2 heures"], [4, "4 heures"], [8, "8 heures"], [24, "24 heures"]], a.delai), "Sans réponse dans ce délai, la demande s'annule seule, sans frais pour le locataire.")}</div>
           <h2 class="t-3">Les règles</h2>
           ${champ("kmJour", "Kilomètres inclus par jour", liste("kmJour", KM_JOUR, a.kmJour), `C'est la distance que tu laisses parcourir. Au-delà, le locataire paie ${chf(P.BAREME.prixKmSupplementaire)} par kilomètre en plus.`)}
-          ${champ("ageMin", "Âge minimum du conducteur", liste("ageMin", [20, 21, 23, 25].map((n) => [n, n + " ans"]), a.ageMin))}
+          ${champ("ageMin", "Âge minimum du conducteur", liste("ageMin", AGES_MIN.map((n) => [n, n + " ans"]), a.ageMin))}
           ${coche("animaux", "Animaux acceptés", a.animaux)}
           ${coche("etranger", "Sortie à l'étranger autorisée", a.etranger)}
           <button class="k-btn block">Voir l'aperçu de l'annonce</button>
@@ -3029,24 +3418,32 @@
     }
 
     /* aperçu */
-    const v = annonceVersVoiture(a, d);
+    const v = annonceVersVoiture(a);
     /* Pas encore sur Karly : le bouton publie. Déjà publiée : il enregistre les changements. */
     const brouillon = a.statut === "brouillon" || !a.synchroLe;
+    const equipements = EQUIPEMENTS.reduce((tous, [, choix]) => tous.concat(choix), []).filter(([x]) => a.equipements.includes(x)).map(([, nom]) => nom);
+    const aQui = a.appartient === "entreprise" ? "Voiture d'une entreprise : l'annonce te présente comme professionnel."
+      : a.appartient === "autre" ? "Propriétaire de la voiture : " + String(a.precision).trim() + "."
+      : "Voiture d'un particulier.";
     afficher(`<section class="page etroit">${tete}
       <h1 class="t-1" id="titre" tabindex="-1">Vérifie ton annonce</h1>
       <p>Voici ce que verront les locataires dans la recherche.</p>
-      <div class="k-car grand">${corpsCarte(v, esc(v.quartier) + ", " + esc(a.villeNom), P.calculer(v, UN_JOUR[0], UN_JOUR[1]), "pour un jour")}</div>
-      <ul class="galerie">${[1, 2].map((k) => `<li><img class="photo" data-photo="voiture|${esc(a.id)}|${k}" data-absente="retirer" alt="${esc(PHOTOS_ANNONCE[k])}" width="600" height="400"><b>${esc(PHOTOS_ANNONCE[k])}</b></li>`).join("")}</ul>
+      <div class="k-car grand">${corpsCarte(v, esc(ouEst(v)), P.calculer(v, UN_JOUR[0], UN_JOUR[1]), "pour un jour")}</div>
+      ${galerieVoiture(v)}
       <ul class="points">
-        <li>${ic("check")}<span>${v.places} places · boîte ${esc(v.boite)} · ${esc(v.energie)} · ${fmtKm(entier(a.km, 0, 999999))}</span></li>
+        <li>${ic("check")}<span>${v.places} places · boîte ${esc(v.boite)} · ${esc(v.energie)} · ${fmtKm(entier(a.km, 0, 999999))} · ${esc((PNEUS.find(([x]) => x === a.pneus) || ["", "", ""])[2].toLowerCase())}</span></li>
+        <li>${ic("star")}<span>${equipements.length ? "<b>Équipements</b> : " + esc(equipements.join(", ")) + "." : "Aucun équipement coché."}</span></li>
+        ${v.description ? `<li>${ic("chat")}<span class="description">${esc(v.description)}</span></li>` : ""}
+        <li>${ic("pin")}<span><b>${esc(ouEst(v))}</b>. Après la confirmation, le locataire reçoit l'adresse : ${esc(String(a.adresse).trim())}${a.lieu.npa ? ", " + esc(a.lieu.npa) : ","} ${esc(a.lieu.nom)}.</span></li>
         <li>${ic("key")}<span><b>${esc(CLES[v.cles])}</b></span></li>
         <li>${ic(v.mode === "immediate" ? "bolt" : "clock")}<span>${v.mode === "immediate" ? "Réservation immédiate : le locataire réserve sans attendre ta réponse." : `Sur demande : tu réponds sous ${v.delaiReponseH} h.`}</span></li>
         <li>${ic("road")}<span>${v.kmParJour === "illimite" ? "Kilomètres illimités." : `${v.kmParJour} km inclus par jour de location.`}</span></li>
         <li>${ic("card")}<span>Tu reçois <b>${chf(v.prixJour)}</b> par jour loué.</span></li>
         <li>${ic("lock")}<span>Caution de ${chf(v.caution)} demandée au locataire pour la durée de la location.</span></li>
         <li>${ic("user")}<span>Âge minimum : ${v.ageMin} ans. ${v.animaux ? "Animaux acceptés." : "Animaux non acceptés."} ${v.etranger ? "Sortie à l'étranger autorisée." : "La voiture reste en Suisse."}</span></li>
+        <li>${ic("shield")}<span>${esc(aQui)}</span></li>
       </ul>
-      <p class="k-notice">${ic("info")}<span>${TEST ? "Phase de test : ta voiture sera visible par tous les membres de Karly, qui pourront la réserver et t'écrire. Les réservations sont acceptées d'office. Aucune vérification n'est demandée pour l'instant." : "La vérification de ton identité et du compte pour les versements se fera ici avant l'ouverture."}</span></p>
+      <p class="k-notice">${ic("info")}<span>${TEST ? "Phase de test : ta voiture sera visible par tous les membres de Karly, qui pourront la réserver et t'écrire. Les réservations sont acceptées d'office. Aucune vérification n'est demandée pour l'instant." : "La mise en ligne n'est pas encore ouverte aux locataires : ta voiture apparaît dans la recherche sur cet appareil seulement. La vérification du propriétaire (identité, permis de circulation, compte pour les versements) se fera ici avant l'ouverture."}</span></p>
       <div id="err"></div>
       <button class="k-btn block" id="publier">${brouillon ? "Publier ma voiture" : "Enregistrer mon annonce"}</button>
     </section>`, true);
@@ -3054,27 +3451,36 @@
       const bouton = $("#publier");
       if (bouton.getAttribute("aria-busy") === "true") return;
       $("#err").innerHTML = "";
-      /* Les photos de l'appareil partent sur le serveur ; celles déjà publiées et pas changées restent. */
-      let locales = [];
-      try { locales = await S.lirePhotos("voiture|" + a.id + "|"); } catch (e) { locales = []; }
-      const photos = [0, 1, 2].map((k) => {
-        const x = locales.find((y) => Number(y.cle.split("|")[2]) === k);
-        return x ? x.blob : a.photosServeur && a.photosServeur[k] && a.synchroLe ? true : null;
-      });
-      if (!photos[0]) { $("#err").innerHTML = erreur("La photo de l'extérieur manque sur cet appareil. Ajoute-la à l'étape des photos."); return; }
+      /* Les photos de l'appareil partent sur le serveur, dans le même ordre ; celles retirées y sont effacées. */
+      let locales = null;
+      try { locales = await S.lirePhotos("voiture|" + a.id + "|"); } catch (e) { locales = null; }
+      if (moi !== jeton) return;
+      if (!locales) { $("#err").innerHTML = erreur("Les photos ne se lisent pas sur cet appareil. Ouvre Karly dans une fenêtre normale, puis réessaie."); return; }
+      const photos = [];
+      for (let k = 0; k < PHOTOS_MAX; k++) {
+        const x = locales.find((y) => y.cle === "voiture|" + a.id + "|" + k);
+        photos.push(x ? x.blob : null);
+      }
+      if (!photos[0]) { $("#err").innerHTML = erreur("La photo principale manque sur cet appareil. Ajoute-la à l'étape des photos."); return; }
       const statut = a.statut === "en_pause" ? "en_pause" : "en_ligne";
-      const ligne = { id: a.id, statut, modele: v.modele, annee: v.annee, km: entier(a.km, 0, 999999), type: v.type, boite: v.boite, energie: v.energie,
-        places: v.places, ville: a.ville, quartier: v.quartier, cles: v.cles, prix_jour: v.prixJour, mode: v.mode, delai_h: v.mode === "demande" ? v.delaiReponseH : 0,
-        age_min: v.ageMin, animaux: v.animaux, etranger: v.etranger, km_jour: v.kmParJour === "illimite" ? null : v.kmParJour };
+      const ligne = { id: a.id, statut, modele: v.modele.slice(0, 80), marque: String(a.marque).trim(), nom_modele: String(a.modele).trim(),
+        annee: v.annee, km: entier(a.km, 0, 999999), type: v.type, boite: v.boite, energie: v.energie, places: v.places,
+        ville: a.lieu.nom, npa: String(a.lieu.npa || ""), lat: a.lieu.lat, lon: a.lieu.lon, quartier: v.quartier.slice(0, 40),
+        cles: v.cles, prix_jour: v.prixJour, mode: v.mode, delai_h: v.mode === "demande" ? v.delaiReponseH : 0,
+        age_min: v.ageMin, animaux: v.animaux, etranger: v.etranger, km_jour: v.kmParJour === "illimite" ? null : v.kmParJour,
+        appartient: a.appartient, pneus: a.pneus, equipements: a.equipements.slice(), description: v.description,
+        photos: photos.map((x, k) => (x && k > 0 ? k : 0)).filter(Boolean) };
+      const prive = { plaque: plaqueNette(a.plaque), instructions: String(a.instructions || "").trim(), adresse: String(a.adresse || "").trim(),
+        precision: a.appartient === "autre" ? String(a.precision || "").trim() : "" };
       occuper(bouton, true);
-      const rep = await K.publierVoiture(ligne, photos, { plaque: plaqueNette(a.plaque), instructions: (a.instructions || "").trim() });
+      const rep = await K.publierVoiture(ligne, photos, prive);
       occuper(bouton, false);
       if (rep.erreur) {
         if (moi === jeton) $("#err").innerHTML = erreur(rep.erreur === "session" ? phraseServeur("session") : "Ta voiture n'a pas pu être publiée. " + phraseServeur(rep.erreur));
         return;
       }
       if (brouillon) a.publieeLe = new Date().toISOString();
-      Object.assign(a, { statut, synchroLe: rep.voiture.maj_le, photosServeur: [true, !!photos[1], !!photos[2]] });
+      Object.assign(a, { statut, synchroLe: rep.voiture.maj_le });
       sauver();
       rafraichirPartagees(true);
       toast(brouillon ? "Voiture en ligne : les membres de Karly peuvent la réserver" : "Annonce enregistrée");

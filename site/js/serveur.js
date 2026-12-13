@@ -181,8 +181,11 @@
   }
 
   /* ---------- voitures en ligne (phase de test) ---------- */
-  const COLONNES_VOITURE = "id,proprietaire,statut,modele,annee,km,type,boite,energie,places,ville,quartier,cles,prix_jour,mode,delai_h,age_min,animaux,etranger,photo_interieur,photo_coffre,km_jour,maj_le";
-  /* L'adresse publique d'une photo de voiture : k vaut 0 (extérieur), 1 (intérieur) ou 2 (coffre). */
+  const COLONNES_VOITURE = "id,proprietaire,statut,modele,marque,nom_modele,annee,km,type,boite,energie,places,ville,npa,lat,lon,quartier,cles,prix_jour,mode,delai_h,"
+    + "age_min,animaux,etranger,km_jour,appartient,pneus,equipements,description,photos,cree_le,maj_le";
+  /* Une voiture a jusqu'à 8 photos : la principale (0), puis les autres (1 à 7). */
+  const PHOTOS_MAX = 8;
+  /* L'adresse publique d'une photo de voiture : k vaut 0 pour la photo principale, de 1 à 7 pour les autres. */
   function photoVoiture(proprietaire, id, k, version) {
     return C.supabaseUrl + "/storage/v1/object/public/voitures/" + encodeURIComponent(proprietaire) + "/" + encodeURIComponent(id) + "/" + k + ".jpg"
       + (version ? "?v=" + encodeURIComponent(version) : "");
@@ -212,32 +215,38 @@
       if (!s.membre) return { erreur: "session" };
       const { data, error } = await client.from("voitures").select(COLONNES_VOITURE).eq("proprietaire", s.membre.id);
       if (error) return { erreur: code(error) };
-      const prive = await client.from("voitures_privees").select("id,plaque,instructions").eq("proprietaire", s.membre.id);
+      const prive = await client.from("voitures_privees").select("id,plaque,instructions,adresse,precision").eq("proprietaire", s.membre.id);
       if (prive.error) return { erreur: code(prive.error) };
       const infos = new Map((prive.data || []).map((x) => [x.id, x]));
-      return { voitures: (data || []).map((v) => Object.assign(v, { plaque: (infos.get(v.id) || {}).plaque || "", instructions: (infos.get(v.id) || {}).instructions || "" })) };
+      return { voitures: (data || []).map((v) => {
+        const x = infos.get(v.id) || {};
+        return Object.assign(v, { plaque: x.plaque || "", instructions: x.instructions || "", adresse: x.adresse || "", precision: x.precision || "" });
+      }) };
     });
   }
-  /* Publie ou met à jour une voiture. photos : pour l'extérieur, l'intérieur et le coffre, un Blob à envoyer,
-     true pour garder la photo déjà sur le serveur, ou null s'il n'y en a pas. prive : { plaque, instructions }. */
+  /* Publie ou met à jour une voiture. photos : les 8 places de photos, chacune un Blob à envoyer ou null (la photo est alors effacée du serveur).
+     prive : { plaque, instructions, adresse, precision }, que seul le propriétaire peut lire. */
   function publierVoiture(v, photos, prive) {
     return demander(async () => {
       const s = await session();
       if (s.erreur) return s;
       if (!s.membre) return { erreur: "session" };
-      for (let k = 0; k < 3; k++) {
+      const absentes = [];
+      for (let k = 0; k < PHOTOS_MAX; k++) {
         const chemin = s.membre.id + "/" + v.id + "/" + k + ".jpg";
         if (photos[k] instanceof Blob) {
           const { error } = await client.storage.from("voitures").upload(chemin, photos[k], { upsert: true, contentType: "image/jpeg", cacheControl: "60" });
           if (error) return { erreur: code(error) };
-        } else if (!photos[k] && k > 0) {
-          await client.storage.from("voitures").remove([chemin]);
-        }
+        } else if (k > 0) absentes.push(chemin);
       }
-      const ligne = Object.assign({}, v, { proprietaire: s.membre.id, photo_interieur: !!photos[1], photo_coffre: !!photos[2] });
+      /* Une photo retirée de l'annonce ne reste pas sur le serveur. Un fichier qui n'existe pas est ignoré. */
+      if (absentes.length) await client.storage.from("voitures").remove(absentes);
+      const ligne = Object.assign({}, v, { proprietaire: s.membre.id });
       const { data, error } = await client.from("voitures").upsert(ligne).select(COLONNES_VOITURE).single();
       if (error) return { erreur: code(error) };
-      const p = await client.from("voitures_privees").upsert({ id: v.id, proprietaire: s.membre.id, plaque: (prive && prive.plaque) || "", instructions: (prive && prive.instructions) || "" });
+      const x = prive || {};
+      const p = await client.from("voitures_privees").upsert({ id: v.id, proprietaire: s.membre.id, plaque: x.plaque || "", instructions: x.instructions || "",
+        adresse: x.adresse || "", precision: x.precision || "" });
       return p.error ? { erreur: code(p.error) } : { voiture: data };
     });
   }
@@ -255,7 +264,7 @@
       if (!s.membre) return { erreur: "session" };
       const { error } = await client.from("voitures").delete().eq("id", id);
       if (error) return { erreur: code(error) };
-      await client.storage.from("voitures").remove([0, 1, 2].map((k) => s.membre.id + "/" + id + "/" + k + ".jpg"));
+      await client.storage.from("voitures").remove(Array.from({ length: PHOTOS_MAX }, (_, k) => s.membre.id + "/" + id + "/" + k + ".jpg"));
       return { ok: true };
     });
   }
